@@ -1,0 +1,35 @@
+{
+  "defaultLanguage": "HLSL",
+  "defines": [],
+  "graphs": [],
+  "includePaths": [
+    "."
+  ],
+  "name": "HLSLCompute",
+  "parameters": {
+    "uExposure": 1.0,
+    "uRoughness": 0.35,
+    "uTint": [
+      0.85,
+      0.25,
+      0.15,
+      1.0
+    ]
+  },
+  "passes": [
+    {
+      "compute": "main.comp.hlsl",
+      "entryCompute": "main",
+      "entryFragment": "main",
+      "entryVertex": "main",
+      "fragment": "",
+      "kind": "Compute",
+      "name": "MainPass",
+      "renderTarget": "Swapchain",
+      "vertex": ""
+    }
+  ],
+  "previewMode": "ComputeLab",
+  "textures": {},
+  "version": 1
+}

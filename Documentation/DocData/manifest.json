@@ -1,0 +1,1132 @@
+{
+  "schemaVersion": 1,
+  "name": "CyShaderEditor",
+  "version": "0.1.0",
+  "defaultLocale": "en",
+  "locales": [
+    {
+      "code": "en",
+      "label": "English"
+    },
+    {
+      "code": "fr",
+      "label": "Français"
+    }
+  ],
+  "aliases": {},
+  "pages": [
+    {
+      "id": "api",
+      "title": "Embedding the editor",
+      "description": "Reuse the headless services, Vulkan renderer or CyUI workspace in a C++20 host.",
+      "section": "Reference",
+      "parent": "overview",
+      "order": 7,
+      "revision": "1",
+      "locale": "en",
+      "html": "<h2 id=\"layers\">Reusable layers<a class=\"heading-anchor\" href=\"#/en/api/layers\" aria-label=\"Link to Reusable layers\">#</a></h2><table>\n<thead>\n<tr>\n<th>CMake target</th>\n<th>Responsibility</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>CyShaderEditor::Core</td>\n<td>Projects, include resolution, annotations, async builds, LSP and file watching</td>\n</tr>\n<tr>\n<td>CyShaderEditor::VulkanPreview</td>\n<td>Vulkan device/resources, reflected pipelines, readback and IPreviewRenderer adapter</td>\n</tr>\n<tr>\n<td>CyShaderEditor::WorkspaceUI</td>\n<td>Dockable CyUI panels and document/project coordination</td>\n</tr>\n</tbody></table>\n<p>The desktop executable supplies SDL and its ImGui window/renderer backends. A host drawing WorkspaceUI provides an active ImGui frame and a texture upload callback. Core does not require a GPU or a window.</p>\n<h2 id=\"entry-points\">Public entry points<a class=\"heading-anchor\" href=\"#/en/api/entry-points\" aria-label=\"Link to Public entry points\">#</a></h2><p>Include headers from <code>CyShaderEditor/</code>. These are selected public signatures, not implementation listings:</p>\n<div class=\"code-block\"><div class=\"code-toolbar\"><span>cpp</span><button type=\"button\" data-copy-code>Copy</button></div><pre><code class=\"language-cpp\"><span class=\"code-line\" id=\"L1\" data-line=\"1\">ShaderProject <span class=\"token class-name\">ShaderProject</span><span class=\"token double-colon punctuation\">::</span><span class=\"token function\">load</span><span class=\"token punctuation\">(</span><span class=\"token keyword\">const</span> fs<span class=\"token double-colon punctuation\">::</span>path<span class=\"token operator\">&amp;</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"L2\" data-line=\"2\"><span class=\"token keyword\">void</span> <span class=\"token class-name\">ShaderProject</span><span class=\"token double-colon punctuation\">::</span><span class=\"token function\">save</span><span class=\"token punctuation\">(</span><span class=\"token keyword\">const</span> fs<span class=\"token double-colon punctuation\">::</span>path<span class=\"token operator\">&amp;</span><span class=\"token punctuation\">)</span> <span class=\"token keyword\">const</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"L3\" data-line=\"3\">std<span class=\"token double-colon punctuation\">::</span><span class=\"token keyword\">uint64_t</span> <span class=\"token class-name\">ShaderBuildQueue</span><span class=\"token double-colon punctuation\">::</span><span class=\"token function\">submit</span><span class=\"token punctuation\">(</span>BuildRequest<span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"L4\" data-line=\"4\">std<span class=\"token double-colon punctuation\">::</span>optional<span class=\"token operator\">&lt;</span>CompiledPassArtifact<span class=\"token operator\">></span> <span class=\"token class-name\">ShaderBuildQueue</span><span class=\"token double-colon punctuation\">::</span><span class=\"token function\">poll</span><span class=\"token punctuation\">(</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"L5\" data-line=\"5\"><span class=\"token keyword\">void</span> <span class=\"token class-name\">VulkanPreviewEngine</span><span class=\"token double-colon punctuation\">::</span><span class=\"token function\">submit</span><span class=\"token punctuation\">(</span>std<span class=\"token double-colon punctuation\">::</span>shared_ptr<span class=\"token operator\">&lt;</span><span class=\"token keyword\">const</span> CompiledPassArtifact<span class=\"token operator\">></span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"L6\" data-line=\"6\"><span class=\"token keyword\">void</span> <span class=\"token class-name\">VulkanPreviewEngine</span><span class=\"token double-colon punctuation\">::</span><span class=\"token function\">configure</span><span class=\"token punctuation\">(</span>PreviewSettings<span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"L7\" data-line=\"7\">std<span class=\"token double-colon punctuation\">::</span>shared_ptr<span class=\"token operator\">&lt;</span><span class=\"token keyword\">const</span> PreviewFrame<span class=\"token operator\">></span> <span class=\"token class-name\">VulkanPreviewEngine</span><span class=\"token double-colon punctuation\">::</span><span class=\"token function\">latest</span><span class=\"token punctuation\">(</span><span class=\"token punctuation\">)</span> <span class=\"token keyword\">const</span><span class=\"token punctuation\">;</span></span></code></pre></div><p>Keep the include resolver alive for compiler requests. Snapshot it to compile a coherent set of unsaved buffers and graphs. Poll build results on the host&#39;s UI/update thread; stale revisions are discarded by the queue. Submit only valid artifacts to the preview engine.</p>\n<h2 id=\"workspace-api\">Workspace and ownership<a class=\"heading-anchor\" href=\"#/en/api/workspace-api\" aria-label=\"Link to Workspace and ownership\">#</a></h2><p>Construct <code>Workspace</code> with a writable working directory, an optional slangd path and an upload callback returning the host&#39;s <code>ImTextureID</code>. Call <code>draw()</code> in an active ImGui frame. <code>openProject()</code> / <code>openFile()</code> select content; <code>activeCode()</code> / <code>setActiveCode()</code> provide buffer access. <code>setHelpHandler()</code> lets the host open a stable documentation page ID.</p>\n<p><code>VulkanPreviewEngine</code> implements <code>CyNodalGraphShader::UI::IPreviewRenderer</code>. Its returned images require a host upload adapter. <code>renderOffscreen()</code> provides a synchronous rendering entry point for tools that do not have a window.</p>\n<p>The current volk integration uses a global device dispatch table. Use one autonomous preview engine per process, or adapt device dispatch ownership before embedding several engines concurrently. Keep compiler, resolver and renderer owners alive until their worker threads finish.</p>\n",
+      "text": "Reusable layers # CMake target Responsibility CyShaderEditor::Core Projects, include resolution, annotations, async builds, LSP and file watching CyShaderEditor::VulkanPreview Vulkan device/resources, reflected pipelines, readback and IPreviewRenderer adapter CyShaderEditor::WorkspaceUI Dockable CyUI panels and document/project coordination The desktop executable supplies SDL and its ImGui window/renderer backends. A host drawing WorkspaceUI provides an active ImGui frame and a texture upload callback. Core does not require a GPU or a window. Public entry points # Include headers from CyShaderEditor/ . These are selected public signatures, not implementation listings: cpp Copy ShaderProject ShaderProject :: load ( const fs :: path & ) ; void ShaderProject :: save ( const fs :: path & ) const ; std :: uint64_t ShaderBuildQueue :: submit ( BuildRequest ) ; std :: optional < CompiledPassArtifact > ShaderBuildQueue :: poll ( ) ; void VulkanPreviewEngine :: submit ( std :: shared_ptr < const CompiledPassArtifact > ) ; void VulkanPreviewEngine :: configure ( PreviewSettings ) ; std :: shared_ptr < const PreviewFrame > VulkanPreviewEngine :: latest ( ) const ; Keep the include resolver alive for compiler requests. Snapshot it to compile a coherent set of unsaved buffers and graphs. Poll build results on the host's UI/update thread; stale revisions are discarded by the queue. Submit only valid artifacts to the preview engine. Workspace and ownership # Construct Workspace with a writable working directory, an optional slangd path and an upload callback returning the host's ImTextureID . Call draw() in an active ImGui frame. openProject() / openFile() select content; activeCode() / setActiveCode() provide buffer access. setHelpHandler() lets the host open a stable documentation page ID. VulkanPreviewEngine implements CyNodalGraphShader::UI::IPreviewRenderer . Its returned images require a host upload adapter. renderOffscreen() provides a synchronous rendering entry point for tools that do not have a window. The current volk integration uses a global device dispatch table. Use one autonomous preview engine per process, or adapt device dispatch ownership before embedding several engines concurrently. Keep compiler, resolver and renderer owners alive until their worker threads finish. ShaderProject ShaderProject::load(const fs::path&); void ShaderProject::save(const fs::path&) const; std::uint64_t ShaderBuildQueue::submit(BuildRequest); std::optional<CompiledPassArtifact> ShaderBuildQueue::poll(); void VulkanPreviewEngine::submit(std::shared_ptr<const CompiledPassArtifact>); void VulkanPreviewEngine::configure(PreviewSettings); std::shared_ptr<const PreviewFrame> VulkanPreviewEngine::latest() const;",
+      "headings": [
+        {
+          "id": "layers",
+          "text": "Reusable layers",
+          "level": 2
+        },
+        {
+          "id": "entry-points",
+          "text": "Public entry points",
+          "level": 2
+        },
+        {
+          "id": "workspace-api",
+          "text": "Workspace and ownership",
+          "level": 2
+        }
+      ],
+      "anchors": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L6",
+        "L7"
+      ],
+      "searchSections": [
+        {
+          "anchor": "layers",
+          "start": 18,
+          "end": 548
+        },
+        {
+          "anchor": "entry-points",
+          "start": 571,
+          "end": 1441
+        },
+        {
+          "anchor": "workspace-api",
+          "start": 1468,
+          "end": 2312
+        }
+      ],
+      "languages": [
+        "cpp"
+      ],
+      "code": "ShaderProject ShaderProject::load(const fs::path&);\nvoid ShaderProject::save(const fs::path&) const;\nstd::uint64_t ShaderBuildQueue::submit(BuildRequest);\nstd::optional<CompiledPassArtifact> ShaderBuildQueue::poll();\nvoid VulkanPreviewEngine::submit(std::shared_ptr<const CompiledPassArtifact>);\nvoid VulkanPreviewEngine::configure(PreviewSettings);\nstd::shared_ptr<const PreviewFrame> VulkanPreviewEngine::latest() const;",
+      "assets": [],
+      "links": [],
+      "kind": "guide"
+    },
+    {
+      "id": "code-editing",
+      "title": "Code editing and compiler tools",
+      "description": "Edit buffers, follow diagnostics and inspect cross-compiled shader output.",
+      "section": "Workflows",
+      "parent": "overview",
+      "order": 2,
+      "revision": "1",
+      "locale": "en",
+      "html": "<h2 id=\"editing\">Edit and rebuild<a class=\"heading-anchor\" href=\"#/en/code-editing/editing\" aria-label=\"Link to Edit and rebuild\">#</a></h2><p>Open <code>.slang</code>, <code>.hlsl</code> or <code>.glsl</code> files in Code. Each document has its own editor, undo history and dirty indicator. Buffers participate in compilation before you save them. F5 requests a rebuild, while normal edits use a 120 ms debounce.</p>\n<p>Compiler work runs away from the UI thread. A successful build supplies validated SPIR-V and reflection. A failed build supplies diagnostics while the preview retains the previous valid pipeline. Follow a Diagnostics row to the source location; a graph diagnostic can reveal its node.</p>\n<h2 id=\"language-server\">Language server<a class=\"heading-anchor\" href=\"#/en/code-editing/language-server\" aria-label=\"Link to Language server\">#</a></h2><p>When configured, the application starts <code>slangd</code> as a local child process and uses JSON-RPC for completion, hover, definitions, signatures and live diagnostics. Slang and HLSL use this service. A missing server leaves compiler diagnostics and builtin completion available. GLSL uses the compiler and builtin suggestions rather than the Slang language server.</p>\n<p>Completion opens while typing or with Ctrl+Space. Hover over a symbol for information. F12 requests a definition; Ctrl+Shift+Space requests signature help. The server and compiler may report different messages for an incomplete edit.</p>\n<h2 id=\"compiler-output\">Cross compiler and SPIR-V<a class=\"heading-anchor\" href=\"#/en/code-editing/compiler-output\" aria-label=\"Link to Cross compiler and SPIR-V\">#</a></h2><p>After a valid build, open Cross Compiler / SPIR-V:</p>\n<ul>\n<li><strong>Cross compiler:</strong> select Slang, GLSL or HLSL and export the displayed result.</li>\n<li><strong>SPIR-V:</strong> read the disassembly or export a <code>.spv</code> binary.</li>\n<li><strong>Diff O0 / O2:</strong> compare the original and performance-optimized disassemblies using CyUI Diff.</li>\n<li><strong>Reflection:</strong> inspect the resource and interface JSON used by the preview.</li>\n</ul>\n<p>Exports are written in the project directory. A target that cannot preserve a supported interface reports its conversion diagnostic; this is not an executable shader result.</p>\n<h2 id=\"annotations\">Parameter annotations<a class=\"heading-anchor\" href=\"#/en/code-editing/annotations\" aria-label=\"Link to Parameter annotations\">#</a></h2><p>Add metadata next to an editable uniform member:</p>\n<div class=\"code-block\"><div class=\"code-toolbar\"><span>hlsl</span><button type=\"button\" data-copy-code>Copy</button></div><pre><code class=\"language-hlsl\"><span class=\"code-line\" id=\"L1\" data-line=\"1\"><span class=\"token punctuation\">[</span><span class=\"token function\">Range</span><span class=\"token punctuation\">(</span><span class=\"token number\">0.1</span><span class=\"token punctuation\">,</span> <span class=\"token number\">4.0</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">]</span> <span class=\"token keyword\">float</span> uExposure<span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"L2\" data-line=\"2\"><span class=\"token keyword\">float4</span> uTint<span class=\"token punctuation\">;</span> <span class=\"token comment\">// @color</span></span><span class=\"code-line\" id=\"L3\" data-line=\"3\"><span class=\"token keyword\">float</span> uRoughness<span class=\"token punctuation\">;</span> <span class=\"token comment\">// @range(0.02,1.0) @step(0.01)</span></span></code></pre></div><p>Range and Color attributes are editor metadata and are removed before compilation while preserving lines. For compact blocks containing several members on one line, use a dedicated named comment such as <code>// uExposure @range(0.1,4.0)</code>. Automatic values such as <code>iTime</code> and <code>iResolution</code> are identified in Parameters rather than exposed as ordinary sliders.</p>\n",
+      "text": "Edit and rebuild # Open .slang , .hlsl or .glsl files in Code. Each document has its own editor, undo history and dirty indicator. Buffers participate in compilation before you save them. F5 requests a rebuild, while normal edits use a 120 ms debounce. Compiler work runs away from the UI thread. A successful build supplies validated SPIR-V and reflection. A failed build supplies diagnostics while the preview retains the previous valid pipeline. Follow a Diagnostics row to the source location; a graph diagnostic can reveal its node. Language server # When configured, the application starts slangd as a local child process and uses JSON-RPC for completion, hover, definitions, signatures and live diagnostics. Slang and HLSL use this service. A missing server leaves compiler diagnostics and builtin completion available. GLSL uses the compiler and builtin suggestions rather than the Slang language server. Completion opens while typing or with Ctrl+Space. Hover over a symbol for information. F12 requests a definition; Ctrl+Shift+Space requests signature help. The server and compiler may report different messages for an incomplete edit. Cross compiler and SPIR-V # After a valid build, open Cross Compiler / SPIR-V: Cross compiler: select Slang, GLSL or HLSL and export the displayed result. SPIR-V: read the disassembly or export a .spv binary. Diff O0 / O2: compare the original and performance-optimized disassemblies using CyUI Diff. Reflection: inspect the resource and interface JSON used by the preview. Exports are written in the project directory. A target that cannot preserve a supported interface reports its conversion diagnostic; this is not an executable shader result. Parameter annotations # Add metadata next to an editable uniform member: hlsl Copy [ Range ( 0.1 , 4.0 ) ] float uExposure ; float4 uTint ; // @color float uRoughness ; // @range(0.02,1.0) @step(0.01) Range and Color attributes are editor metadata and are removed before compilation while preserving lines. For compact blocks containing several members on one line, use a dedicated named comment such as // uExposure @range(0.1,4.0) . Automatic values such as iTime and iResolution are identified in Parameters rather than exposed as ordinary sliders. [Range(0.1, 4.0)] float uExposure; float4 uTint; // @color float uRoughness; // @range(0.02,1.0) @step(0.01)",
+      "headings": [
+        {
+          "id": "editing",
+          "text": "Edit and rebuild",
+          "level": 2
+        },
+        {
+          "id": "language-server",
+          "text": "Language server",
+          "level": 2
+        },
+        {
+          "id": "compiler-output",
+          "text": "Cross compiler and SPIR-V",
+          "level": 2
+        },
+        {
+          "id": "annotations",
+          "text": "Parameter annotations",
+          "level": 2
+        }
+      ],
+      "anchors": [
+        "L1",
+        "L2",
+        "L3"
+      ],
+      "searchSections": [
+        {
+          "anchor": "editing",
+          "start": 19,
+          "end": 537
+        },
+        {
+          "anchor": "language-server",
+          "start": 556,
+          "end": 1146
+        },
+        {
+          "anchor": "compiler-output",
+          "start": 1175,
+          "end": 1694
+        },
+        {
+          "anchor": "annotations",
+          "start": 1719,
+          "end": 2246
+        }
+      ],
+      "languages": [
+        "hlsl"
+      ],
+      "code": "[Range(0.1, 4.0)] float uExposure;\nfloat4 uTint; // @color\nfloat uRoughness; // @range(0.02,1.0) @step(0.01)",
+      "assets": [],
+      "links": [],
+      "kind": "guide"
+    },
+    {
+      "id": "graph-editing",
+      "title": "Graph editing",
+      "description": "Use the node canvas, execution modes, contexts and custom code variants.",
+      "section": "Workflows",
+      "parent": "overview",
+      "order": 3,
+      "revision": "1",
+      "locale": "en",
+      "html": "<h2 id=\"canvas\">Canvas and panels<a class=\"heading-anchor\" href=\"#/en/graph-editing/canvas\" aria-label=\"Link to Canvas and panels\">#</a></h2><p>Create NodalMaterial, NodalUI or HybridGraphCode, then open Graph Studio. The canvas, palette, inspector, variables and custom-code editor come from CyNodalGraphShader&#39;s UI module. Select a node to inspect it, connect compatible pins, and use Undo / Redo for graph transactions. The palette search filters available definitions.</p>\n<p>The Generated tab shows the output of the last successful graph build. Save all also serializes the graph. Changes to an open graph update its virtual module for <a href=\"#/en/hybrid/graph-module\">hybrid shaders</a>.</p>\n<figure data-cydoc-module=\"image\" data-cydoc-id=\"graph-workspace\" data-config=\"{&quot;id&quot;:&quot;graph-workspace&quot;,&quot;src&quot;:&quot;assets/hybrid.png&quot;,&quot;alt&quot;:&quot;Hybrid Split with a uniform graph node, a Slang include and the resulting color preview&quot;,&quot;controls&quot;:&quot;minimal&quot;}\"><img src=\"assets/hybrid.png\" alt=\"Hybrid Split with a uniform graph node, a Slang include and the resulting color preview\" loading=\"lazy\" decoding=\"async\"></figure><h2 id=\"contexts\">Execution and contexts<a class=\"heading-anchor\" href=\"#/en/graph-editing/contexts\" aria-label=\"Link to Execution and contexts\">#</a></h2><p>Dataflow graphs describe value dependencies. Imperative graphs additionally use variables and structured execution. Changing the mode does not construct an execution entry or output contract automatically; keep the graph roots and control flow valid.</p>\n<p>Material, PostProcess, UI, Compute and Vfx contexts filter the available nodes and define constraints. Material expects BaseColor, Roughness, Metallic, Normal, Emissive and Opacity. The other builtin contracts use OutColor. Changing a context does not convert an existing graph into the new contract.</p>\n<p>The Material preview wrapper provides demonstration lighting. It is not a full OpenPBR material integrator. A Compute or Vfx context also needs a compute pass in the project; selecting a context alone does not change the pass declaration.</p>\n<h2 id=\"custom-code\">Custom code and LWC<a class=\"heading-anchor\" href=\"#/en/graph-editing/custom-code\" aria-label=\"Link to Custom code and LWC\">#</a></h2><p>Custom Code edits the selected custom node&#39;s language variants. Supply the variant needed by the target backend. External dependencies are resolved by the project, and incompatible or missing variants produce diagnostics.</p>\n<p>SpecLwc and its conversion rules are registered for graph generation. LWC operations preserve the library&#39;s semantic types; hardware FP64 and the active graph constraints still govern native-double use. Use the dependency&#39;s public API when constructing specialized graph specifications in a host.</p>\n",
+      "text": "Canvas and panels # Create NodalMaterial, NodalUI or HybridGraphCode, then open Graph Studio. The canvas, palette, inspector, variables and custom-code editor come from CyNodalGraphShader's UI module. Select a node to inspect it, connect compatible pins, and use Undo / Redo for graph transactions. The palette search filters available definitions. The Generated tab shows the output of the last successful graph build. Save all also serializes the graph. Changes to an open graph update its virtual module for hybrid shaders . Execution and contexts # Dataflow graphs describe value dependencies. Imperative graphs additionally use variables and structured execution. Changing the mode does not construct an execution entry or output contract automatically; keep the graph roots and control flow valid. Material, PostProcess, UI, Compute and Vfx contexts filter the available nodes and define constraints. Material expects BaseColor, Roughness, Metallic, Normal, Emissive and Opacity. The other builtin contracts use OutColor. Changing a context does not convert an existing graph into the new contract. The Material preview wrapper provides demonstration lighting. It is not a full OpenPBR material integrator. A Compute or Vfx context also needs a compute pass in the project; selecting a context alone does not change the pass declaration. Custom code and LWC # Custom Code edits the selected custom node's language variants. Supply the variant needed by the target backend. External dependencies are resolved by the project, and incompatible or missing variants produce diagnostics. SpecLwc and its conversion rules are registered for graph generation. LWC operations preserve the library's semantic types; hardware FP64 and the active graph constraints still govern native-double use. Use the dependency's public API when constructing specialized graph specifications in a host.",
+      "headings": [
+        {
+          "id": "canvas",
+          "text": "Canvas and panels",
+          "level": 2
+        },
+        {
+          "id": "contexts",
+          "text": "Execution and contexts",
+          "level": 2
+        },
+        {
+          "id": "custom-code",
+          "text": "Custom code and LWC",
+          "level": 2
+        }
+      ],
+      "anchors": [],
+      "searchSections": [
+        {
+          "anchor": "canvas",
+          "start": 20,
+          "end": 527
+        },
+        {
+          "anchor": "contexts",
+          "start": 553,
+          "end": 1343
+        },
+        {
+          "anchor": "custom-code",
+          "start": 1366,
+          "end": 1884
+        }
+      ],
+      "languages": [],
+      "code": "",
+      "assets": [
+        "assets/hybrid.png"
+      ],
+      "links": [
+        "#/en/hybrid/graph-module"
+      ],
+      "kind": "guide"
+    },
+    {
+      "id": "hybrid",
+      "title": "Linking code and graphs",
+      "description": "Include a generated graph module and expose project functions as reusable nodes.",
+      "section": "Workflows",
+      "parent": "overview",
+      "order": 4,
+      "revision": "1",
+      "locale": "en",
+      "html": "<h2 id=\"graph-module\">Use a graph module<a class=\"heading-anchor\" href=\"#/en/hybrid/graph-module\" aria-label=\"Link to Use a graph module\">#</a></h2><p><code>Surface.cygraph</code> can be resolved as <code>Surface.gen.slang</code>, <code>Surface.gen.hlsl</code> or <code>Surface.gen.glsl</code>. These modules are generated on demand; they do not need to exist on disk. The HybridGraphCode template uses:</p>\n<div class=\"code-block\"><div class=\"code-toolbar\"><span>hlsl</span><button type=\"button\" data-copy-code>Copy</button></div><pre><code class=\"language-hlsl\"><span class=\"code-line\" id=\"L1\" data-line=\"1\"><span class=\"token macro property\"><span class=\"token directive-hash\">#</span><span class=\"token directive keyword\">include</span> <span class=\"token string\">\"Surface.gen.slang\"</span></span></span><span class=\"code-line\" id=\"L2\" data-line=\"2\"><span class=\"token punctuation\">[</span><span class=\"token function\">shader</span><span class=\"token punctuation\">(</span><span class=\"token string\">\"fragment\"</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">]</span></span><span class=\"code-line\" id=\"L3\" data-line=\"3\"><span class=\"token keyword\">float4</span> <span class=\"token function\">main</span><span class=\"token punctuation\">(</span><span class=\"token punctuation\">)</span> <span class=\"token operator\">:</span> SV_Target <span class=\"token punctuation\">{</span></span><span class=\"code-line\" id=\"L4\" data-line=\"4\">    GraphInput input <span class=\"token operator\">=</span> <span class=\"token punctuation\">(</span>GraphInput<span class=\"token punctuation\">)</span><span class=\"token number\">0</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"L5\" data-line=\"5\">    GraphOutput result <span class=\"token operator\">=</span> <span class=\"token function\">EvalGraph</span><span class=\"token punctuation\">(</span>input<span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"L6\" data-line=\"6\">    <span class=\"token keyword\">return</span> result<span class=\"token punctuation\">.</span>OutColor<span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"L7\" data-line=\"7\"><span class=\"token punctuation\">}</span></span></code></pre></div><p>Slang also accepts <code>import &quot;Surface.gen.slang&quot;;</code>. GLSL includes require the normal include extension in the handwritten shader; the generated module omits its own <code>#version</code>. The virtual HLSL module supplies Vulkan binding attributes.</p>\n<p>Edit the graph and wait for a build. The include resolver uses the open graph snapshot, so Ctrl+S is not required for the new result to reach the handwritten shader. Open shader buffers likewise override their saved include contents.</p>\n<h2 id=\"code-functions\">Expose a code function<a class=\"heading-anchor\" href=\"#/en/hybrid/code-functions\" aria-label=\"Link to Expose a code function\">#</a></h2><p>Open a shader file containing an explicit numeric scalar/vector function. Its signature is registered in the graph library and its language&#39;s include becomes a dependency of the node. Choose the function from the node palette, connect compatible arguments and use its result in a graph output.</p>\n<p>Automatic discovery covers a narrow set of explicit float/half/int/uint functions. Generics, overload selection and arbitrary struct APIs need richer host-authored <code>ShaderFunction</code> descriptors. Discovery does not replace compiler type checking, and a function is not automatically translated into missing language variants.</p>\n<h2 id=\"resolution\">Resolve dependencies<a class=\"heading-anchor\" href=\"#/en/hybrid/resolution\" aria-label=\"Link to Resolve dependencies\">#</a></h2><p>Resolution checks open buffers, disk files and virtual graph modules using the including file and project include paths. Each compiler request receives a snapshot. Edits to known source files are observed periodically. Open a newly introduced dependency or rebuild explicitly when it was not present when the project was opened.</p>\n<p>If the generated GraphInput contains fields, initialize them according to the graph&#39;s input contract. Do not copy the empty-input initialization from the starter shader into a graph that requires real scene inputs.</p>\n",
+      "text": "Use a graph module # Surface.cygraph can be resolved as Surface.gen.slang , Surface.gen.hlsl or Surface.gen.glsl . These modules are generated on demand; they do not need to exist on disk. The HybridGraphCode template uses: hlsl Copy # include \"Surface.gen.slang\" [ shader ( \"fragment\" ) ] float4 main ( ) : SV_Target { GraphInput input = ( GraphInput ) 0 ; GraphOutput result = EvalGraph ( input ) ; return result . OutColor ; } Slang also accepts import \"Surface.gen.slang\"; . GLSL includes require the normal include extension in the handwritten shader; the generated module omits its own #version . The virtual HLSL module supplies Vulkan binding attributes. Edit the graph and wait for a build. The include resolver uses the open graph snapshot, so Ctrl+S is not required for the new result to reach the handwritten shader. Open shader buffers likewise override their saved include contents. Expose a code function # Open a shader file containing an explicit numeric scalar/vector function. Its signature is registered in the graph library and its language's include becomes a dependency of the node. Choose the function from the node palette, connect compatible arguments and use its result in a graph output. Automatic discovery covers a narrow set of explicit float/half/int/uint functions. Generics, overload selection and arbitrary struct APIs need richer host-authored ShaderFunction descriptors. Discovery does not replace compiler type checking, and a function is not automatically translated into missing language variants. Resolve dependencies # Resolution checks open buffers, disk files and virtual graph modules using the including file and project include paths. Each compiler request receives a snapshot. Edits to known source files are observed periodically. Open a newly introduced dependency or rebuild explicitly when it was not present when the project was opened. If the generated GraphInput contains fields, initialize them according to the graph's input contract. Do not copy the empty-input initialization from the starter shader into a graph that requires real scene inputs. #include \"Surface.gen.slang\" [shader(\"fragment\")] float4 main() : SV_Target { GraphInput input = (GraphInput)0; GraphOutput result = EvalGraph(input); return result.OutColor; }",
+      "headings": [
+        {
+          "id": "graph-module",
+          "text": "Use a graph module",
+          "level": 2
+        },
+        {
+          "id": "code-functions",
+          "text": "Expose a code function",
+          "level": 2
+        },
+        {
+          "id": "resolution",
+          "text": "Resolve dependencies",
+          "level": 2
+        }
+      ],
+      "anchors": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L6",
+        "L7"
+      ],
+      "searchSections": [
+        {
+          "anchor": "graph-module",
+          "start": 21,
+          "end": 896
+        },
+        {
+          "anchor": "code-functions",
+          "start": 922,
+          "end": 1537
+        },
+        {
+          "anchor": "resolution",
+          "start": 1561,
+          "end": 2104
+        }
+      ],
+      "languages": [
+        "hlsl"
+      ],
+      "code": "#include \"Surface.gen.slang\"\n[shader(\"fragment\")]\nfloat4 main() : SV_Target {\n    GraphInput input = (GraphInput)0;\n    GraphOutput result = EvalGraph(input);\n    return result.OutColor;\n}",
+      "assets": [],
+      "links": [],
+      "kind": "guide"
+    },
+    {
+      "id": "overview",
+      "title": "CyShaderEditor",
+      "description": "Edit shader code and graphs, inspect compiled output, and preview the result with Vulkan.",
+      "section": "Guide",
+      "order": 0,
+      "revision": "1",
+      "locale": "en",
+      "html": "<h2 id=\"start\">Start here<a class=\"heading-anchor\" href=\"#/en/overview/start\" aria-label=\"Link to Start here\">#</a></h2><p>CyShaderEditor is a C++20 shader workbench for graphics programmers and technical artists. Edit Slang, HLSL or GLSL, work with a node graph, and inspect a live Vulkan preview alongside the source. Version 0.1.0 is a development build with the limits described in <a href=\"#/en/preview/limits\">Preview and debugging</a>.</p>\n<p>Choose a <a href=\"#/en/quickstart/templates\">starter project</a>, then follow the <a href=\"#/en/code-editing/editing\">code</a>, <a href=\"#/en/graph-editing/canvas\">graph</a> or <a href=\"#/en/hybrid/graph-module\">hybrid</a> workflow. F1 opens this manual; Help offers direct links to the main tasks.</p>\n<figure data-cydoc-module=\"image\" data-cydoc-id=\"workspace\" data-config=\"{&quot;id&quot;:&quot;workspace&quot;,&quot;src&quot;:&quot;assets/code-ide.png&quot;,&quot;alt&quot;:&quot;CyShaderEditor showing shader code, a sphere preview, reflected parameters and GPU timing&quot;,&quot;controls&quot;:&quot;minimal&quot;}\"><img src=\"assets/code-ide.png\" alt=\"CyShaderEditor showing shader code, a sphere preview, reflected parameters and GPU timing\" loading=\"lazy\" decoding=\"async\"></figure><h2 id=\"workspace\">Working areas<a class=\"heading-anchor\" href=\"#/en/overview/workspace\" aria-label=\"Link to Working areas\">#</a></h2><ul>\n<li><strong>Project:</strong> select a pass and open its code or graph.</li>\n<li><strong>Code / Graph Studio:</strong> edit source or manipulate the current graph.</li>\n<li><strong>Preview &amp; GPU Debug:</strong> choose a preview mode, control time and inspect pixels.</li>\n<li><strong>Parameters:</strong> edit reflected uniforms and choose texture paths.</li>\n<li><strong>Diagnostics:</strong> follow compiler or language-server messages.</li>\n<li><strong>Cross Compiler / SPIR-V:</strong> inspect translations, assembly and the optimization diff.</li>\n</ul>\n<p>Workspace offers Code IDE, Nodal Studio and Hybrid Split layouts. Drag a panel tab to dock it elsewhere. The next valid build replaces the running shader; an invalid edit leaves the previous valid GPU pipeline available.</p>\n<h2 id=\"projects\">Projects and integration<a class=\"heading-anchor\" href=\"#/en/overview/projects\" aria-label=\"Link to Projects and integration\">#</a></h2><p>Projects use the versioned <code>.cyshaderproj</code> JSON format and ordinary shader files. Graphs use <code>.cygraph</code>. The <a href=\"#/en/project-format/schema\">project reference</a> explains passes, parameters and paths. Hosts can reuse <a href=\"#/en/api/layers\">Core, VulkanPreview or WorkspaceUI</a> independently of the desktop window backend.</p>\n",
+      "text": "Start here # CyShaderEditor is a C++20 shader workbench for graphics programmers and technical artists. Edit Slang, HLSL or GLSL, work with a node graph, and inspect a live Vulkan preview alongside the source. Version 0.1.0 is a development build with the limits described in Preview and debugging . Choose a starter project , then follow the code , graph or hybrid workflow. F1 opens this manual; Help offers direct links to the main tasks. Working areas # Project: select a pass and open its code or graph. Code / Graph Studio: edit source or manipulate the current graph. Preview & GPU Debug: choose a preview mode, control time and inspect pixels. Parameters: edit reflected uniforms and choose texture paths. Diagnostics: follow compiler or language-server messages. Cross Compiler / SPIR-V: inspect translations, assembly and the optimization diff. Workspace offers Code IDE, Nodal Studio and Hybrid Split layouts. Drag a panel tab to dock it elsewhere. The next valid build replaces the running shader; an invalid edit leaves the previous valid GPU pipeline available. Projects and integration # Projects use the versioned .cyshaderproj JSON format and ordinary shader files. Graphs use .cygraph . The project reference explains passes, parameters and paths. Hosts can reuse Core, VulkanPreview or WorkspaceUI independently of the desktop window backend.",
+      "headings": [
+        {
+          "id": "start",
+          "text": "Start here",
+          "level": 2
+        },
+        {
+          "id": "workspace",
+          "text": "Working areas",
+          "level": 2
+        },
+        {
+          "id": "projects",
+          "text": "Projects and integration",
+          "level": 2
+        }
+      ],
+      "anchors": [],
+      "searchSections": [
+        {
+          "anchor": "start",
+          "start": 13,
+          "end": 441
+        },
+        {
+          "anchor": "workspace",
+          "start": 458,
+          "end": 1075
+        },
+        {
+          "anchor": "projects",
+          "start": 1103,
+          "end": 1361
+        }
+      ],
+      "languages": [],
+      "code": "",
+      "assets": [
+        "assets/code-ide.png"
+      ],
+      "links": [
+        "#/en/preview/limits",
+        "#/en/quickstart/templates",
+        "#/en/code-editing/editing",
+        "#/en/graph-editing/canvas",
+        "#/en/hybrid/graph-module",
+        "#/en/project-format/schema",
+        "#/en/api/layers"
+      ],
+      "kind": "guide"
+    },
+    {
+      "id": "preview",
+      "title": "Preview, parameters and GPU debugging",
+      "description": "Render graphics or compute shaders, inspect floating-point pixels and capture results.",
+      "section": "Workflows",
+      "parent": "overview",
+      "order": 5,
+      "revision": "1",
+      "locale": "en",
+      "html": "<h2 id=\"modes\">Preview modes<a class=\"heading-anchor\" href=\"#/en/preview/modes\" aria-label=\"Link to Preview modes\">#</a></h2><table>\n<thead>\n<tr>\n<th>Mode</th>\n<th>Use</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>Frame2D</td>\n<td>Fullscreen shaders and post-processing; optional previous-frame feedback</td>\n</tr>\n<tr>\n<td>Mesh3D</td>\n<td>Sphere, ShaderBall, cube, plane, torus, or an imported OBJ/GLB/glTF triangle mesh</td>\n</tr>\n<tr>\n<td>UiFrame</td>\n<td>Two-dimensional output composited against an alpha checkerboard</td>\n</tr>\n<tr>\n<td>ComputeLab</td>\n<td>Dispatch a compute shader and inspect its image and structured-buffer values</td>\n</tr>\n<tr>\n<td>MultiPass</td>\n<td>Run declared passes in order and inspect an intermediate output</td>\n</tr>\n</tbody></table>\n<p>Mesh3D uses an orbit camera and a procedural or image-based background. Enter a mesh or environment path and press Enter to load it. The glTF importer reads triangle attributes; animation, skinning and a complete transformed scene pipeline are outside its scope.</p>\n<figure data-cydoc-module=\"image\" data-cydoc-id=\"compute-workspace\" data-config=\"{&quot;id&quot;:&quot;compute-workspace&quot;,&quot;src&quot;:&quot;assets/compute.png&quot;,&quot;alt&quot;:&quot;ComputeLab showing an image written by HLSL and a DataGrid of structured-buffer readback values&quot;,&quot;controls&quot;:&quot;minimal&quot;}\"><img src=\"assets/compute.png\" alt=\"ComputeLab showing an image written by HLSL and a DataGrid of structured-buffer readback values\" loading=\"lazy\" decoding=\"async\"></figure><h2 id=\"parameters\">Reflected parameters<a class=\"heading-anchor\" href=\"#/en/preview/parameters\" aria-label=\"Link to Reflected parameters\">#</a></h2><p>The preview creates descriptor layouts and buffers from converter reflection. Uniform members appear in Parameters, with ranges, colors and texture paths when applicable. Time, resolution, mouse, camera/model matrices, light direction and UI builtins are supplied automatically. CPU preshader expressions are evaluated before upload, and their source parameters remain editable.</p>\n<p>Resolution controls the render target. ComputeLab exposes dispatch group counts; zero in X/Y selects counts derived from resolution and the reflected workgroup size. A shader must handle edge threads appropriately. Structured-buffer values are shown as floating-point readback cells.</p>\n<p>In MultiPass, the first sampled image without an explicit texture receives the preceding pass output. Select a project pass to inspect that stage. Frame2D&#39;s feedback option instead routes the preceding frame to the first sampled image, often named <code>iChannel0</code>.</p>\n<h2 id=\"inspection\">Inspect and capture<a class=\"heading-anchor\" href=\"#/en/preview/inspection\" aria-label=\"Link to Inspect and capture\">#</a></h2><p>Hover over the preview for pixel/UV coordinates, raw RGBA32F values, luminance, NaN/Inf flags and a 9×9 magnifier. RGB, individual channels, luminance, false-color HDR and NaN/Inf views help inspect values. Normals and UVs use diagnostic shaders; Wireframe depends on the device&#39;s non-solid fill support.</p>\n<p>GPU timestamps are plotted in microseconds, with per-pass values for a chain. Validation status distinguishes an enabled layer from validation being off. Play, Pause, Step, Reset and Speed control the time supplied to shaders.</p>\n<p>PNG and HDR write <code>capture.png</code> / <code>capture.hdr</code> in the project directory. PNG uses the display transform; HDR keeps floating-point color values.</p>\n<h2 id=\"limits\">Resource and platform limits<a class=\"heading-anchor\" href=\"#/en/preview/limits\" aria-label=\"Link to Resource and platform limits\">#</a></h2><p>The stock auto-binding path supports ordinary buffers, push constants, samplers and non-array, non-depth, non-multisampled 2D images. Storage images use rgba32f. Unsupported descriptor kinds, runtime descriptor arrays and incompatible image contracts are rejected while retaining the last available preview. The automatic vertex adapter handles common float scalar/vector inputs; supply a vertex shader for a specialized contract.</p>\n<p>Preview dimensions are limited to 2048² and an individual preview buffer to 64 MiB. Presentation uses GPU readback followed by an SDL texture upload, with CPU snapshot allocations. This is not a zero-copy or zero-allocation renderer. No EXR decoder or precomputed IBL pipeline is included. Windows x64 is the validated desktop target; Linux and macOS require separate target validation.</p>\n",
+      "text": "Preview modes # Mode Use Frame2D Fullscreen shaders and post-processing; optional previous-frame feedback Mesh3D Sphere, ShaderBall, cube, plane, torus, or an imported OBJ/GLB/glTF triangle mesh UiFrame Two-dimensional output composited against an alpha checkerboard ComputeLab Dispatch a compute shader and inspect its image and structured-buffer values MultiPass Run declared passes in order and inspect an intermediate output Mesh3D uses an orbit camera and a procedural or image-based background. Enter a mesh or environment path and press Enter to load it. The glTF importer reads triangle attributes; animation, skinning and a complete transformed scene pipeline are outside its scope. Reflected parameters # The preview creates descriptor layouts and buffers from converter reflection. Uniform members appear in Parameters, with ranges, colors and texture paths when applicable. Time, resolution, mouse, camera/model matrices, light direction and UI builtins are supplied automatically. CPU preshader expressions are evaluated before upload, and their source parameters remain editable. Resolution controls the render target. ComputeLab exposes dispatch group counts; zero in X/Y selects counts derived from resolution and the reflected workgroup size. A shader must handle edge threads appropriately. Structured-buffer values are shown as floating-point readback cells. In MultiPass, the first sampled image without an explicit texture receives the preceding pass output. Select a project pass to inspect that stage. Frame2D's feedback option instead routes the preceding frame to the first sampled image, often named iChannel0 . Inspect and capture # Hover over the preview for pixel/UV coordinates, raw RGBA32F values, luminance, NaN/Inf flags and a 9×9 magnifier. RGB, individual channels, luminance, false-color HDR and NaN/Inf views help inspect values. Normals and UVs use diagnostic shaders; Wireframe depends on the device's non-solid fill support. GPU timestamps are plotted in microseconds, with per-pass values for a chain. Validation status distinguishes an enabled layer from validation being off. Play, Pause, Step, Reset and Speed control the time supplied to shaders. PNG and HDR write capture.png / capture.hdr in the project directory. PNG uses the display transform; HDR keeps floating-point color values. Resource and platform limits # The stock auto-binding path supports ordinary buffers, push constants, samplers and non-array, non-depth, non-multisampled 2D images. Storage images use rgba32f. Unsupported descriptor kinds, runtime descriptor arrays and incompatible image contracts are rejected while retaining the last available preview. The automatic vertex adapter handles common float scalar/vector inputs; supply a vertex shader for a specialized contract. Preview dimensions are limited to 2048² and an individual preview buffer to 64 MiB. Presentation uses GPU readback followed by an SDL texture upload, with CPU snapshot allocations. This is not a zero-copy or zero-allocation renderer. No EXR decoder or precomputed IBL pipeline is included. Windows x64 is the validated desktop target; Linux and macOS require separate target validation.",
+      "headings": [
+        {
+          "id": "modes",
+          "text": "Preview modes",
+          "level": 2
+        },
+        {
+          "id": "parameters",
+          "text": "Reflected parameters",
+          "level": 2
+        },
+        {
+          "id": "inspection",
+          "text": "Inspect and capture",
+          "level": 2
+        },
+        {
+          "id": "limits",
+          "text": "Resource and platform limits",
+          "level": 2
+        }
+      ],
+      "anchors": [],
+      "searchSections": [
+        {
+          "anchor": "modes",
+          "start": 16,
+          "end": 691
+        },
+        {
+          "anchor": "parameters",
+          "start": 715,
+          "end": 1637
+        },
+        {
+          "anchor": "inspection",
+          "start": 1660,
+          "end": 2332
+        },
+        {
+          "anchor": "limits",
+          "start": 2364,
+          "end": 3181
+        }
+      ],
+      "languages": [],
+      "code": "",
+      "assets": [
+        "assets/compute.png"
+      ],
+      "links": [],
+      "kind": "guide"
+    },
+    {
+      "id": "project-format",
+      "title": "Project file reference",
+      "description": "Declare shader passes, include paths, parameters and textures in a versioned JSON project.",
+      "section": "Reference",
+      "parent": "overview",
+      "order": 6,
+      "revision": "1",
+      "locale": "en",
+      "html": "<h2 id=\"schema\">Schema version 1<a class=\"heading-anchor\" href=\"#/en/project-format/schema\" aria-label=\"Link to Schema version 1\">#</a></h2><p>A <code>.cyshaderproj</code> is ordinary JSON. Relative paths resolve from its directory. Unknown schema versions, duplicate pass names and invalid pass declarations are rejected.</p>\n<div class=\"code-block\"><div class=\"code-toolbar\"><span>json</span><button type=\"button\" data-copy-code>Copy</button></div><pre><code class=\"language-json\"><span class=\"code-line\" id=\"L1\" data-line=\"1\"><span class=\"token punctuation\">{</span></span><span class=\"code-line\" id=\"L2\" data-line=\"2\">  <span class=\"token property\">\"version\"</span><span class=\"token operator\">:</span> <span class=\"token number\">1</span><span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L3\" data-line=\"3\">  <span class=\"token property\">\"name\"</span><span class=\"token operator\">:</span> <span class=\"token string\">\"ColorLab\"</span><span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L4\" data-line=\"4\">  <span class=\"token property\">\"previewMode\"</span><span class=\"token operator\">:</span> <span class=\"token string\">\"Frame2D\"</span><span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L5\" data-line=\"5\">  <span class=\"token property\">\"defaultLanguage\"</span><span class=\"token operator\">:</span> <span class=\"token string\">\"Slang\"</span><span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L6\" data-line=\"6\">  <span class=\"token property\">\"includePaths\"</span><span class=\"token operator\">:</span> <span class=\"token punctuation\">[</span><span class=\"token string\">\".\"</span><span class=\"token punctuation\">]</span><span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L7\" data-line=\"7\">  <span class=\"token property\">\"defines\"</span><span class=\"token operator\">:</span> <span class=\"token punctuation\">[</span><span class=\"token punctuation\">{</span><span class=\"token property\">\"name\"</span><span class=\"token operator\">:</span><span class=\"token string\">\"USE_COLOR\"</span><span class=\"token punctuation\">,</span><span class=\"token property\">\"value\"</span><span class=\"token operator\">:</span><span class=\"token string\">\"1\"</span><span class=\"token punctuation\">}</span><span class=\"token punctuation\">]</span><span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L8\" data-line=\"8\">  <span class=\"token property\">\"graphs\"</span><span class=\"token operator\">:</span> <span class=\"token punctuation\">[</span><span class=\"token string\">\"Surface.cygraph\"</span><span class=\"token punctuation\">]</span><span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L9\" data-line=\"9\">  <span class=\"token property\">\"passes\"</span><span class=\"token operator\">:</span> <span class=\"token punctuation\">[</span><span class=\"token punctuation\">{</span></span><span class=\"code-line\" id=\"L10\" data-line=\"10\">    <span class=\"token property\">\"name\"</span><span class=\"token operator\">:</span><span class=\"token string\">\"MainPass\"</span><span class=\"token punctuation\">,</span> <span class=\"token property\">\"kind\"</span><span class=\"token operator\">:</span><span class=\"token string\">\"Graphics\"</span><span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L11\" data-line=\"11\">    <span class=\"token property\">\"fragment\"</span><span class=\"token operator\">:</span><span class=\"token string\">\"main.frag.slang\"</span><span class=\"token punctuation\">,</span> <span class=\"token property\">\"entryFragment\"</span><span class=\"token operator\">:</span><span class=\"token string\">\"main\"</span><span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L12\" data-line=\"12\">    <span class=\"token property\">\"renderTarget\"</span><span class=\"token operator\">:</span><span class=\"token string\">\"Swapchain\"</span></span><span class=\"code-line\" id=\"L13\" data-line=\"13\">  <span class=\"token punctuation\">}</span><span class=\"token punctuation\">]</span><span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L14\" data-line=\"14\">  <span class=\"token property\">\"parameters\"</span><span class=\"token operator\">:</span> <span class=\"token punctuation\">{</span><span class=\"token property\">\"uExposure\"</span><span class=\"token operator\">:</span><span class=\"token number\">1.0</span><span class=\"token punctuation\">,</span><span class=\"token property\">\"uTint\"</span><span class=\"token operator\">:</span><span class=\"token punctuation\">[</span><span class=\"token number\">0.85</span><span class=\"token punctuation\">,</span><span class=\"token number\">0.25</span><span class=\"token punctuation\">,</span><span class=\"token number\">0.15</span><span class=\"token punctuation\">,</span><span class=\"token number\">1.0</span><span class=\"token punctuation\">]</span><span class=\"token punctuation\">}</span><span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L15\" data-line=\"15\">  <span class=\"token property\">\"textures\"</span><span class=\"token operator\">:</span> <span class=\"token punctuation\">{</span><span class=\"token punctuation\">}</span></span><span class=\"code-line\" id=\"L16\" data-line=\"16\"><span class=\"token punctuation\">}</span></span></code></pre></div><h2 id=\"passes\">Passes and values<a class=\"heading-anchor\" href=\"#/en/project-format/passes\" aria-label=\"Link to Passes and values\">#</a></h2><p>Graphics passes use <code>fragment</code>, optional <code>vertex</code>, and <code>entryFragment</code> / <code>entryVertex</code>. Compute passes use <code>kind: Compute</code>, <code>compute</code> and <code>entryCompute</code>. Entry names default to <code>main</code>. A <code>.cygraph</code> can serve as the source of a graph pass.</p>\n<p><code>previewMode</code> is Frame2D, Mesh3D, UiFrame, ComputeLab or MultiPass. <code>defaultLanguage</code> is Slang, GLSL or HLSL; actual code-file extensions select the compiler frontend. Parameters contain scalar or vector defaults. Textures map reflected resource names to local image paths.</p>\n<p><code>renderTarget</code> is stored as project metadata. The current stock multipass preview chains passes in declaration order rather than interpreting an arbitrary render-target dependency graph. Project-wide parameter names are shared between passes.</p>\n",
+      "text": "Schema version 1 # A .cyshaderproj is ordinary JSON. Relative paths resolve from its directory. Unknown schema versions, duplicate pass names and invalid pass declarations are rejected. json Copy { \"version\" : 1 , \"name\" : \"ColorLab\" , \"previewMode\" : \"Frame2D\" , \"defaultLanguage\" : \"Slang\" , \"includePaths\" : [ \".\" ] , \"defines\" : [ { \"name\" : \"USE_COLOR\" , \"value\" : \"1\" } ] , \"graphs\" : [ \"Surface.cygraph\" ] , \"passes\" : [ { \"name\" : \"MainPass\" , \"kind\" : \"Graphics\" , \"fragment\" : \"main.frag.slang\" , \"entryFragment\" : \"main\" , \"renderTarget\" : \"Swapchain\" } ] , \"parameters\" : { \"uExposure\" : 1.0 , \"uTint\" : [ 0.85 , 0.25 , 0.15 , 1.0 ] } , \"textures\" : { } } Passes and values # Graphics passes use fragment , optional vertex , and entryFragment / entryVertex . Compute passes use kind: Compute , compute and entryCompute . Entry names default to main . A .cygraph can serve as the source of a graph pass. previewMode is Frame2D, Mesh3D, UiFrame, ComputeLab or MultiPass. defaultLanguage is Slang, GLSL or HLSL; actual code-file extensions select the compiler frontend. Parameters contain scalar or vector defaults. Textures map reflected resource names to local image paths. renderTarget is stored as project metadata. The current stock multipass preview chains passes in declaration order rather than interpreting an arbitrary render-target dependency graph. Project-wide parameter names are shared between passes. { \"version\": 1, \"name\": \"ColorLab\", \"previewMode\": \"Frame2D\", \"defaultLanguage\": \"Slang\", \"includePaths\": [\".\"], \"defines\": [{\"name\":\"USE_COLOR\",\"value\":\"1\"}], \"graphs\": [\"Surface.cygraph\"], \"passes\": [{ \"name\":\"MainPass\", \"kind\":\"Graphics\", \"fragment\":\"main.frag.slang\", \"entryFragment\":\"main\", \"renderTarget\":\"Swapchain\" }], \"parameters\": {\"uExposure\":1.0,\"uTint\":[0.85,0.25,0.15,1.0]}, \"textures\": {} }",
+      "headings": [
+        {
+          "id": "schema",
+          "text": "Schema version 1",
+          "level": 2
+        },
+        {
+          "id": "passes",
+          "text": "Passes and values",
+          "level": 2
+        }
+      ],
+      "anchors": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L6",
+        "L7",
+        "L8",
+        "L9",
+        "L10",
+        "L11",
+        "L12",
+        "L13",
+        "L14",
+        "L15",
+        "L16"
+      ],
+      "searchSections": [
+        {
+          "anchor": "schema",
+          "start": 19,
+          "end": 667
+        },
+        {
+          "anchor": "passes",
+          "start": 688,
+          "end": 1425
+        }
+      ],
+      "languages": [
+        "json"
+      ],
+      "code": "{\n  \"version\": 1,\n  \"name\": \"ColorLab\",\n  \"previewMode\": \"Frame2D\",\n  \"defaultLanguage\": \"Slang\",\n  \"includePaths\": [\".\"],\n  \"defines\": [{\"name\":\"USE_COLOR\",\"value\":\"1\"}],\n  \"graphs\": [\"Surface.cygraph\"],\n  \"passes\": [{\n    \"name\":\"MainPass\", \"kind\":\"Graphics\",\n    \"fragment\":\"main.frag.slang\", \"entryFragment\":\"main\",\n    \"renderTarget\":\"Swapchain\"\n  }],\n  \"parameters\": {\"uExposure\":1.0,\"uTint\":[0.85,0.25,0.15,1.0]},\n  \"textures\": {}\n}",
+      "assets": [],
+      "links": [],
+      "kind": "guide"
+    },
+    {
+      "id": "quickstart",
+      "title": "Your first shader",
+      "description": "Create a starter project, change a parameter and save your work.",
+      "section": "Guide",
+      "parent": "overview",
+      "order": 1,
+      "revision": "1",
+      "locale": "en",
+      "html": "<h2 id=\"first-shader\">Open a project<a class=\"heading-anchor\" href=\"#/en/quickstart/first-shader\" aria-label=\"Link to Open a project\">#</a></h2><p>Start the application. The first launch creates a working Slang PBR project in <code>workspace/</code> beside the executable. That directory must be writable. You can also use File &gt; Open or drag a <code>.cyshaderproj</code> file into the window.</p>\n<ol>\n<li>Choose File &gt; New from template &gt; SlangPBR.</li>\n<li>Wait for the sphere to appear in Preview &amp; GPU Debug.</li>\n<li>Change <code>uTint</code> or <code>uRoughness</code> in Parameters. The preview updates without editing the shader.</li>\n<li>Open the Code tab and make an edit. Compilation starts after a short pause in typing.</li>\n<li>Press Ctrl+S to save the buffers, graph and project parameter values.</li>\n</ol>\n<p>A template is created only when its working project does not already exist. Re-selecting it reopens the existing working copy.</p>\n<h2 id=\"templates\">Choose a template<a class=\"heading-anchor\" href=\"#/en/quickstart/templates\" aria-label=\"Link to Choose a template\">#</a></h2><table>\n<thead>\n<tr>\n<th>Template</th>\n<th>Starting task</th>\n<th>Preview</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>SlangPBR</td>\n<td>Surface lighting in Slang</td>\n<td>Mesh3D</td>\n</tr>\n<tr>\n<td>GLSLShadertoy</td>\n<td>Fullscreen color driven by time and coordinates</td>\n<td>Frame2D</td>\n</tr>\n<tr>\n<td>HLSLCompute</td>\n<td>Write an image and a structured buffer</td>\n<td>ComputeLab</td>\n</tr>\n<tr>\n<td>NodalMaterial</td>\n<td>Material outputs from a node graph</td>\n<td>Mesh3D</td>\n</tr>\n<tr>\n<td>NodalUI</td>\n<td>A graph-generated color with alpha</td>\n<td>UiFrame</td>\n</tr>\n<tr>\n<td>HybridGraphCode</td>\n<td>Include a generated graph module from handwritten Slang</td>\n<td>Frame2D</td>\n</tr>\n</tbody></table>\n<h2 id=\"shortcuts\">Common shortcuts<a class=\"heading-anchor\" href=\"#/en/quickstart/shortcuts\" aria-label=\"Link to Common shortcuts\">#</a></h2><table>\n<thead>\n<tr>\n<th>Action</th>\n<th>Shortcut</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>Save all</td>\n<td>Ctrl+S</td>\n</tr>\n<tr>\n<td>Open</td>\n<td>Ctrl+O</td>\n</tr>\n<tr>\n<td>Command palette</td>\n<td>Ctrl+Shift+P</td>\n</tr>\n<tr>\n<td>Rebuild</td>\n<td>F5</td>\n</tr>\n<tr>\n<td>Documentation</td>\n<td>F1</td>\n</tr>\n<tr>\n<td>Completion</td>\n<td>Ctrl+Space</td>\n</tr>\n<tr>\n<td>Definition</td>\n<td>F12</td>\n</tr>\n<tr>\n<td>Signature help</td>\n<td>Ctrl+Shift+Space</td>\n</tr>\n</tbody></table>\n<p>Language-server actions apply to Slang/HLSL when <code>slangd</code> is available. See <a href=\"#/en/code-editing/language-server\">Code editing</a> for the fallback behavior.</p>\n",
+      "text": "Open a project # Start the application. The first launch creates a working Slang PBR project in workspace/ beside the executable. That directory must be writable. You can also use File > Open or drag a .cyshaderproj file into the window. Choose File > New from template > SlangPBR. Wait for the sphere to appear in Preview & GPU Debug. Change uTint or uRoughness in Parameters. The preview updates without editing the shader. Open the Code tab and make an edit. Compilation starts after a short pause in typing. Press Ctrl+S to save the buffers, graph and project parameter values. A template is created only when its working project does not already exist. Re-selecting it reopens the existing working copy. Choose a template # Template Starting task Preview SlangPBR Surface lighting in Slang Mesh3D GLSLShadertoy Fullscreen color driven by time and coordinates Frame2D HLSLCompute Write an image and a structured buffer ComputeLab NodalMaterial Material outputs from a node graph Mesh3D NodalUI A graph-generated color with alpha UiFrame HybridGraphCode Include a generated graph module from handwritten Slang Frame2D Common shortcuts # Action Shortcut Save all Ctrl+S Open Ctrl+O Command palette Ctrl+Shift+P Rebuild F5 Documentation F1 Completion Ctrl+Space Definition F12 Signature help Ctrl+Shift+Space Language-server actions apply to Slang/HLSL when slangd is available. See Code editing for the fallback behavior.",
+      "headings": [
+        {
+          "id": "first-shader",
+          "text": "Open a project",
+          "level": 2
+        },
+        {
+          "id": "templates",
+          "text": "Choose a template",
+          "level": 2
+        },
+        {
+          "id": "shortcuts",
+          "text": "Common shortcuts",
+          "level": 2
+        }
+      ],
+      "anchors": [],
+      "searchSections": [
+        {
+          "anchor": "first-shader",
+          "start": 17,
+          "end": 708
+        },
+        {
+          "anchor": "templates",
+          "start": 729,
+          "end": 1120
+        },
+        {
+          "anchor": "shortcuts",
+          "start": 1140,
+          "end": 1423
+        }
+      ],
+      "languages": [],
+      "code": "",
+      "assets": [],
+      "links": [
+        "#/en/code-editing/language-server"
+      ],
+      "kind": "guide"
+    },
+    {
+      "id": "troubleshooting",
+      "title": "Troubleshooting",
+      "description": "Find the cause of an absent preview, an unresolved graph module or unavailable completion.",
+      "section": "Guide",
+      "parent": "overview",
+      "order": 8,
+      "revision": "1",
+      "locale": "en",
+      "html": "<h2 id=\"preview\">The preview is absent or unchanged<a class=\"heading-anchor\" href=\"#/en/troubleshooting/preview\" aria-label=\"Link to The preview is absent or unchanged\">#</a></h2><p>Read Diagnostics and the status in Preview &amp; GPU Debug. Correct compiler errors and wait for a valid result. During an invalid edit, the old pipeline is deliberately retained. An unsupported reflected resource is a different issue from a source syntax error; check the <a href=\"#/en/preview/limits\">resource limits</a>.</p>\n<p>A Vulkan 1.3 device with graphics, compute, dynamic rendering and timestamps is required by the stock engine. If no suitable device is available, source editing and compilation can still be useful, but a GPU preview cannot be produced.</p>\n<h2 id=\"lsp\">Completion or hover is missing<a class=\"heading-anchor\" href=\"#/en/troubleshooting/lsp\" aria-label=\"Link to Completion or hover is missing\">#</a></h2><p>Check the Project status. <code>slangd connected</code> indicates an initialized server. If it is unavailable, configure the local executable when building, or put it on the toolchain&#39;s search path before configuration. GLSL uses builtin completion and compiler diagnostics. The language server is not required to compile a shader.</p>\n<h2 id=\"includes\">A graph include cannot be resolved<a class=\"heading-anchor\" href=\"#/en/troubleshooting/includes\" aria-label=\"Link to A graph include cannot be resolved\">#</a></h2><p>Check the spelling of <code>Surface.gen.slang</code> and the matching <code>Surface.cygraph</code>, then inspect include paths and the including file&#39;s directory. Keep the graph&#39;s output names consistent with the handwritten caller. An unsaved open buffer takes precedence over its disk file. A newly added dependency may need to be opened or rebuilt explicitly.</p>\n<h2 id=\"help\">Help does not open<a class=\"heading-anchor\" href=\"#/en/troubleshooting/help\" aria-label=\"Link to Help does not open\">#</a></h2><p>Keep <code>Documentation/Documentation.html</code> and the whole <code>Documentation/DocData</code> tree beside the executable. F1 asks the operating system to open a local file URL. Reading needs no web server. If a browser blocks local files, open Documentation.html in a browser that permits that location; an HTTP preview does not establish offline behavior.</p>\n",
+      "text": "The preview is absent or unchanged # Read Diagnostics and the status in Preview & GPU Debug. Correct compiler errors and wait for a valid result. During an invalid edit, the old pipeline is deliberately retained. An unsupported reflected resource is a different issue from a source syntax error; check the resource limits . A Vulkan 1.3 device with graphics, compute, dynamic rendering and timestamps is required by the stock engine. If no suitable device is available, source editing and compilation can still be useful, but a GPU preview cannot be produced. Completion or hover is missing # Check the Project status. slangd connected indicates an initialized server. If it is unavailable, configure the local executable when building, or put it on the toolchain's search path before configuration. GLSL uses builtin completion and compiler diagnostics. The language server is not required to compile a shader. A graph include cannot be resolved # Check the spelling of Surface.gen.slang and the matching Surface.cygraph , then inspect include paths and the including file's directory. Keep the graph's output names consistent with the handwritten caller. An unsaved open buffer takes precedence over its disk file. A newly added dependency may need to be opened or rebuilt explicitly. Help does not open # Keep Documentation/Documentation.html and the whole Documentation/DocData tree beside the executable. F1 asks the operating system to open a local file URL. Reading needs no web server. If a browser blocks local files, open Documentation.html in a browser that permits that location; an HTTP preview does not establish offline behavior.",
+      "headings": [
+        {
+          "id": "preview",
+          "text": "The preview is absent or unchanged",
+          "level": 2
+        },
+        {
+          "id": "lsp",
+          "text": "Completion or hover is missing",
+          "level": 2
+        },
+        {
+          "id": "includes",
+          "text": "A graph include cannot be resolved",
+          "level": 2
+        },
+        {
+          "id": "help",
+          "text": "Help does not open",
+          "level": 2
+        }
+      ],
+      "anchors": [],
+      "searchSections": [
+        {
+          "anchor": "preview",
+          "start": 37,
+          "end": 559
+        },
+        {
+          "anchor": "lsp",
+          "start": 593,
+          "end": 911
+        },
+        {
+          "anchor": "includes",
+          "start": 949,
+          "end": 1286
+        },
+        {
+          "anchor": "help",
+          "start": 1308,
+          "end": 1644
+        }
+      ],
+      "languages": [],
+      "code": "",
+      "assets": [],
+      "links": [
+        "#/en/preview/limits"
+      ],
+      "kind": "guide"
+    },
+    {
+      "id": "api",
+      "title": "Embarquer l’éditeur",
+      "description": "Réutiliser les services headless, le renderer Vulkan ou le workspace CyUI dans un hôte C++20.",
+      "section": "Référence",
+      "parent": "overview",
+      "order": 7,
+      "sourceRevision": "1",
+      "locale": "fr",
+      "html": "<h2 id=\"layers\">Couches réutilisables<a class=\"heading-anchor\" href=\"#/fr/api/layers\" aria-label=\"Lien vers Couches réutilisables\">#</a></h2><table>\n<thead>\n<tr>\n<th>Cible CMake</th>\n<th>Responsabilité</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>CyShaderEditor::Core</td>\n<td>Projets, résolution d’include, annotations, builds asynchrones, LSP et surveillance</td>\n</tr>\n<tr>\n<td>CyShaderEditor::VulkanPreview</td>\n<td>Device/ressources Vulkan, pipelines réfléchis, readback et adaptateur IPreviewRenderer</td>\n</tr>\n<tr>\n<td>CyShaderEditor::WorkspaceUI</td>\n<td>Panneaux CyUI dockables et coordination des documents/projets</td>\n</tr>\n</tbody></table>\n<p>L’exécutable desktop fournit SDL et ses backends ImGui de fenêtre et de rendu. L’hôte de WorkspaceUI fournit une frame ImGui active et un callback d’upload de texture. Core ne requiert ni GPU ni fenêtre.</p>\n<h2 id=\"entry-points\">Points d’entrée publics<a class=\"heading-anchor\" href=\"#/fr/api/entry-points\" aria-label=\"Lien vers Points d’entrée publics\">#</a></h2><p>Incluez les headers de <code>CyShaderEditor/</code>. Voici une sélection de signatures publiques, sans listing d’implémentation :</p>\n<div class=\"code-block\"><div class=\"code-toolbar\"><span>cpp</span><button type=\"button\" data-copy-code>Copier</button></div><pre><code class=\"language-cpp\"><span class=\"code-line\" id=\"L1\" data-line=\"1\">ShaderProject <span class=\"token class-name\">ShaderProject</span><span class=\"token double-colon punctuation\">::</span><span class=\"token function\">load</span><span class=\"token punctuation\">(</span><span class=\"token keyword\">const</span> fs<span class=\"token double-colon punctuation\">::</span>path<span class=\"token operator\">&amp;</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"L2\" data-line=\"2\"><span class=\"token keyword\">void</span> <span class=\"token class-name\">ShaderProject</span><span class=\"token double-colon punctuation\">::</span><span class=\"token function\">save</span><span class=\"token punctuation\">(</span><span class=\"token keyword\">const</span> fs<span class=\"token double-colon punctuation\">::</span>path<span class=\"token operator\">&amp;</span><span class=\"token punctuation\">)</span> <span class=\"token keyword\">const</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"L3\" data-line=\"3\">std<span class=\"token double-colon punctuation\">::</span><span class=\"token keyword\">uint64_t</span> <span class=\"token class-name\">ShaderBuildQueue</span><span class=\"token double-colon punctuation\">::</span><span class=\"token function\">submit</span><span class=\"token punctuation\">(</span>BuildRequest<span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"L4\" data-line=\"4\">std<span class=\"token double-colon punctuation\">::</span>optional<span class=\"token operator\">&lt;</span>CompiledPassArtifact<span class=\"token operator\">></span> <span class=\"token class-name\">ShaderBuildQueue</span><span class=\"token double-colon punctuation\">::</span><span class=\"token function\">poll</span><span class=\"token punctuation\">(</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"L5\" data-line=\"5\"><span class=\"token keyword\">void</span> <span class=\"token class-name\">VulkanPreviewEngine</span><span class=\"token double-colon punctuation\">::</span><span class=\"token function\">submit</span><span class=\"token punctuation\">(</span>std<span class=\"token double-colon punctuation\">::</span>shared_ptr<span class=\"token operator\">&lt;</span><span class=\"token keyword\">const</span> CompiledPassArtifact<span class=\"token operator\">></span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"L6\" data-line=\"6\"><span class=\"token keyword\">void</span> <span class=\"token class-name\">VulkanPreviewEngine</span><span class=\"token double-colon punctuation\">::</span><span class=\"token function\">configure</span><span class=\"token punctuation\">(</span>PreviewSettings<span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"L7\" data-line=\"7\">std<span class=\"token double-colon punctuation\">::</span>shared_ptr<span class=\"token operator\">&lt;</span><span class=\"token keyword\">const</span> PreviewFrame<span class=\"token operator\">></span> <span class=\"token class-name\">VulkanPreviewEngine</span><span class=\"token double-colon punctuation\">::</span><span class=\"token function\">latest</span><span class=\"token punctuation\">(</span><span class=\"token punctuation\">)</span> <span class=\"token keyword\">const</span><span class=\"token punctuation\">;</span></span></code></pre></div><p>Gardez le résolveur vivant pendant les demandes compiler. Prenez-en un snapshot pour compiler un ensemble cohérent de buffers et graphes non sauvegardés. Récupérez les résultats sur le thread d’interface ou d’update de l’hôte ; la file écarte les révisions obsolètes. Soumettez uniquement des artefacts valides à la preview.</p>\n<h2 id=\"workspace-api\">Workspace et propriété des objets<a class=\"heading-anchor\" href=\"#/fr/api/workspace-api\" aria-label=\"Lien vers Workspace et propriété des objets\">#</a></h2><p>Construisez <code>Workspace</code> avec un dossier de travail accessible en écriture, un chemin slangd optionnel et un callback d’upload retournant l’<code>ImTextureID</code> de l’hôte. Appelez <code>draw()</code> dans une frame ImGui active. <code>openProject()</code> / <code>openFile()</code> sélectionnent le contenu ; <code>activeCode()</code> / <code>setActiveCode()</code> donnent accès au buffer. <code>setHelpHandler()</code> permet à l’hôte d’ouvrir un ID de page de documentation stable.</p>\n<p><code>VulkanPreviewEngine</code> implémente <code>CyNodalGraphShader::UI::IPreviewRenderer</code>. Ses images exigent un adaptateur d’upload de l’hôte. <code>renderOffscreen()</code> fournit un point d’entrée de rendu synchrone aux outils sans fenêtre.</p>\n<p>L’intégration volk actuelle utilise une table globale de dispatch device. Conservez un seul moteur autonome par processus ou adaptez cette propriété avant d’embarquer plusieurs moteurs simultanément. Gardez les propriétaires du compiler, du résolveur et du renderer vivants jusqu’à l’arrêt de leurs workers.</p>\n",
+      "text": "Couches réutilisables # Cible CMake Responsabilité CyShaderEditor::Core Projets, résolution d’include, annotations, builds asynchrones, LSP et surveillance CyShaderEditor::VulkanPreview Device/ressources Vulkan, pipelines réfléchis, readback et adaptateur IPreviewRenderer CyShaderEditor::WorkspaceUI Panneaux CyUI dockables et coordination des documents/projets L’exécutable desktop fournit SDL et ses backends ImGui de fenêtre et de rendu. L’hôte de WorkspaceUI fournit une frame ImGui active et un callback d’upload de texture. Core ne requiert ni GPU ni fenêtre. Points d’entrée publics # Incluez les headers de CyShaderEditor/ . Voici une sélection de signatures publiques, sans listing d’implémentation : cpp Copier ShaderProject ShaderProject :: load ( const fs :: path & ) ; void ShaderProject :: save ( const fs :: path & ) const ; std :: uint64_t ShaderBuildQueue :: submit ( BuildRequest ) ; std :: optional < CompiledPassArtifact > ShaderBuildQueue :: poll ( ) ; void VulkanPreviewEngine :: submit ( std :: shared_ptr < const CompiledPassArtifact > ) ; void VulkanPreviewEngine :: configure ( PreviewSettings ) ; std :: shared_ptr < const PreviewFrame > VulkanPreviewEngine :: latest ( ) const ; Gardez le résolveur vivant pendant les demandes compiler. Prenez-en un snapshot pour compiler un ensemble cohérent de buffers et graphes non sauvegardés. Récupérez les résultats sur le thread d’interface ou d’update de l’hôte ; la file écarte les révisions obsolètes. Soumettez uniquement des artefacts valides à la preview. Workspace et propriété des objets # Construisez Workspace avec un dossier de travail accessible en écriture, un chemin slangd optionnel et un callback d’upload retournant l’ ImTextureID de l’hôte. Appelez draw() dans une frame ImGui active. openProject() / openFile() sélectionnent le contenu ; activeCode() / setActiveCode() donnent accès au buffer. setHelpHandler() permet à l’hôte d’ouvrir un ID de page de documentation stable. VulkanPreviewEngine implémente CyNodalGraphShader::UI::IPreviewRenderer . Ses images exigent un adaptateur d’upload de l’hôte. renderOffscreen() fournit un point d’entrée de rendu synchrone aux outils sans fenêtre. L’intégration volk actuelle utilise une table globale de dispatch device. Conservez un seul moteur autonome par processus ou adaptez cette propriété avant d’embarquer plusieurs moteurs simultanément. Gardez les propriétaires du compiler, du résolveur et du renderer vivants jusqu’à l’arrêt de leurs workers. ShaderProject ShaderProject::load(const fs::path&); void ShaderProject::save(const fs::path&) const; std::uint64_t ShaderBuildQueue::submit(BuildRequest); std::optional<CompiledPassArtifact> ShaderBuildQueue::poll(); void VulkanPreviewEngine::submit(std::shared_ptr<const CompiledPassArtifact>); void VulkanPreviewEngine::configure(PreviewSettings); std::shared_ptr<const PreviewFrame> VulkanPreviewEngine::latest() const;",
+      "headings": [
+        {
+          "id": "layers",
+          "text": "Couches réutilisables",
+          "level": 2
+        },
+        {
+          "id": "entry-points",
+          "text": "Points d’entrée publics",
+          "level": 2
+        },
+        {
+          "id": "workspace-api",
+          "text": "Workspace et propriété des objets",
+          "level": 2
+        }
+      ],
+      "anchors": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L6",
+        "L7"
+      ],
+      "searchSections": [
+        {
+          "anchor": "layers",
+          "start": 24,
+          "end": 566
+        },
+        {
+          "anchor": "entry-points",
+          "start": 593,
+          "end": 1532
+        },
+        {
+          "anchor": "workspace-api",
+          "start": 1569,
+          "end": 2487
+        }
+      ],
+      "languages": [
+        "cpp"
+      ],
+      "code": "ShaderProject ShaderProject::load(const fs::path&);\nvoid ShaderProject::save(const fs::path&) const;\nstd::uint64_t ShaderBuildQueue::submit(BuildRequest);\nstd::optional<CompiledPassArtifact> ShaderBuildQueue::poll();\nvoid VulkanPreviewEngine::submit(std::shared_ptr<const CompiledPassArtifact>);\nvoid VulkanPreviewEngine::configure(PreviewSettings);\nstd::shared_ptr<const PreviewFrame> VulkanPreviewEngine::latest() const;",
+      "assets": [],
+      "links": [],
+      "kind": "guide",
+      "revision": "47eb0dccd596"
+    },
+    {
+      "id": "code-editing",
+      "title": "Édition de code et outils de compilation",
+      "description": "Modifier les buffers, suivre les diagnostics et inspecter les conversions de shaders.",
+      "section": "Parcours",
+      "parent": "overview",
+      "order": 2,
+      "sourceRevision": "1",
+      "locale": "fr",
+      "html": "<h2 id=\"editing\">Modifier et recompiler<a class=\"heading-anchor\" href=\"#/fr/code-editing/editing\" aria-label=\"Lien vers Modifier et recompiler\">#</a></h2><p>Ouvrez les fichiers <code>.slang</code>, <code>.hlsl</code> ou <code>.glsl</code> dans Code. Chaque document possède son éditeur, son historique d’annulation et son indicateur de modification. Les buffers participent à la compilation avant leur enregistrement. F5 demande une recompilation ; la saisie ordinaire utilise un délai de regroupement de 120 ms.</p>\n<p>La compilation s’exécute hors du thread d’interface. Un succès fournit du SPIR-V validé et sa réflexion. Un échec fournit des diagnostics tandis que la preview conserve le pipeline valide précédent. Cliquez sur une ligne de Diagnostics pour atteindre le source ; un diagnostic de graphe peut révéler son nœud.</p>\n<h2 id=\"language-server\">Serveur de langage<a class=\"heading-anchor\" href=\"#/fr/code-editing/language-server\" aria-label=\"Lien vers Serveur de langage\">#</a></h2><p>Lorsqu’il est configuré, l’application démarre <code>slangd</code> comme processus enfant local et utilise JSON-RPC pour la complétion, le survol, les définitions, les signatures et les diagnostics en direct. Ce service concerne Slang et HLSL. En son absence, les diagnostics compiler et les complétions builtin restent disponibles. GLSL utilise le compilateur et les suggestions builtin plutôt que le serveur Slang.</p>\n<p>La complétion s’ouvre pendant la saisie ou avec Ctrl+Space. Survolez un symbole pour obtenir des informations. F12 demande une définition ; Ctrl+Shift+Space demande l’aide de signature. Le serveur et le compilateur peuvent produire des messages différents sur un document incomplet.</p>\n<h2 id=\"compiler-output\">Conversion et SPIR-V<a class=\"heading-anchor\" href=\"#/fr/code-editing/compiler-output\" aria-label=\"Lien vers Conversion et SPIR-V\">#</a></h2><p>Après une compilation valide, ouvrez Cross Compiler / SPIR-V :</p>\n<ul>\n<li><strong>Cross compiler</strong> : sélectionner Slang, GLSL ou HLSL et exporter le résultat affiché.</li>\n<li><strong>SPIR-V</strong> : lire le désassemblage ou exporter un binaire <code>.spv</code>.</li>\n<li><strong>Diff O0 / O2</strong> : comparer le désassemblage initial et sa version optimisée pour la performance avec CyUI Diff.</li>\n<li><strong>Reflection</strong> : examiner le JSON des ressources et interfaces utilisé par la preview.</li>\n</ul>\n<p>Les exports sont écrits dans le dossier du projet. Une cible incapable de préserver une interface prise en charge affiche son diagnostic de conversion ; ce message n’est pas un résultat shader exécutable.</p>\n<h2 id=\"annotations\">Annotations de paramètres<a class=\"heading-anchor\" href=\"#/fr/code-editing/annotations\" aria-label=\"Lien vers Annotations de paramètres\">#</a></h2><p>Ajoutez les métadonnées à côté d’un membre uniform éditable :</p>\n<div class=\"code-block\"><div class=\"code-toolbar\"><span>hlsl</span><button type=\"button\" data-copy-code>Copier</button></div><pre><code class=\"language-hlsl\"><span class=\"code-line\" id=\"L1\" data-line=\"1\"><span class=\"token punctuation\">[</span><span class=\"token function\">Range</span><span class=\"token punctuation\">(</span><span class=\"token number\">0.1</span><span class=\"token punctuation\">,</span> <span class=\"token number\">4.0</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">]</span> <span class=\"token keyword\">float</span> uExposure<span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"L2\" data-line=\"2\"><span class=\"token keyword\">float4</span> uTint<span class=\"token punctuation\">;</span> <span class=\"token comment\">// @color</span></span><span class=\"code-line\" id=\"L3\" data-line=\"3\"><span class=\"token keyword\">float</span> uRoughness<span class=\"token punctuation\">;</span> <span class=\"token comment\">// @range(0.02,1.0) @step(0.01)</span></span></code></pre></div><p>Les attributs Range et Color sont des métadonnées de l’éditeur ; ils sont retirés avant compilation en conservant les lignes. Pour un bloc compact contenant plusieurs membres sur une ligne, utilisez un commentaire nommé tel que <code>// uExposure @range(0.1,4.0)</code>. Les valeurs automatiques comme <code>iTime</code> et <code>iResolution</code> sont identifiées dans Parameters plutôt que présentées comme des sliders ordinaires.</p>\n",
+      "text": "Modifier et recompiler # Ouvrez les fichiers .slang , .hlsl ou .glsl dans Code. Chaque document possède son éditeur, son historique d’annulation et son indicateur de modification. Les buffers participent à la compilation avant leur enregistrement. F5 demande une recompilation ; la saisie ordinaire utilise un délai de regroupement de 120 ms. La compilation s’exécute hors du thread d’interface. Un succès fournit du SPIR-V validé et sa réflexion. Un échec fournit des diagnostics tandis que la preview conserve le pipeline valide précédent. Cliquez sur une ligne de Diagnostics pour atteindre le source ; un diagnostic de graphe peut révéler son nœud. Serveur de langage # Lorsqu’il est configuré, l’application démarre slangd comme processus enfant local et utilise JSON-RPC pour la complétion, le survol, les définitions, les signatures et les diagnostics en direct. Ce service concerne Slang et HLSL. En son absence, les diagnostics compiler et les complétions builtin restent disponibles. GLSL utilise le compilateur et les suggestions builtin plutôt que le serveur Slang. La complétion s’ouvre pendant la saisie ou avec Ctrl+Space. Survolez un symbole pour obtenir des informations. F12 demande une définition ; Ctrl+Shift+Space demande l’aide de signature. Le serveur et le compilateur peuvent produire des messages différents sur un document incomplet. Conversion et SPIR-V # Après une compilation valide, ouvrez Cross Compiler / SPIR-V : Cross compiler : sélectionner Slang, GLSL ou HLSL et exporter le résultat affiché. SPIR-V : lire le désassemblage ou exporter un binaire .spv . Diff O0 / O2 : comparer le désassemblage initial et sa version optimisée pour la performance avec CyUI Diff. Reflection : examiner le JSON des ressources et interfaces utilisé par la preview. Les exports sont écrits dans le dossier du projet. Une cible incapable de préserver une interface prise en charge affiche son diagnostic de conversion ; ce message n’est pas un résultat shader exécutable. Annotations de paramètres # Ajoutez les métadonnées à côté d’un membre uniform éditable : hlsl Copier [ Range ( 0.1 , 4.0 ) ] float uExposure ; float4 uTint ; // @color float uRoughness ; // @range(0.02,1.0) @step(0.01) Les attributs Range et Color sont des métadonnées de l’éditeur ; ils sont retirés avant compilation en conservant les lignes. Pour un bloc compact contenant plusieurs membres sur une ligne, utilisez un commentaire nommé tel que // uExposure @range(0.1,4.0) . Les valeurs automatiques comme iTime et iResolution sont identifiées dans Parameters plutôt que présentées comme des sliders ordinaires. [Range(0.1, 4.0)] float uExposure; float4 uTint; // @color float uRoughness; // @range(0.02,1.0) @step(0.01)",
+      "headings": [
+        {
+          "id": "editing",
+          "text": "Modifier et recompiler",
+          "level": 2
+        },
+        {
+          "id": "language-server",
+          "text": "Serveur de langage",
+          "level": 2
+        },
+        {
+          "id": "compiler-output",
+          "text": "Conversion et SPIR-V",
+          "level": 2
+        },
+        {
+          "id": "annotations",
+          "text": "Annotations de paramètres",
+          "level": 2
+        }
+      ],
+      "anchors": [
+        "L1",
+        "L2",
+        "L3"
+      ],
+      "searchSections": [
+        {
+          "anchor": "editing",
+          "start": 25,
+          "end": 652
+        },
+        {
+          "anchor": "language-server",
+          "start": 674,
+          "end": 1360
+        },
+        {
+          "anchor": "compiler-output",
+          "start": 1384,
+          "end": 1987
+        },
+        {
+          "anchor": "annotations",
+          "start": 2016,
+          "end": 2603
+        }
+      ],
+      "languages": [
+        "hlsl"
+      ],
+      "code": "[Range(0.1, 4.0)] float uExposure;\nfloat4 uTint; // @color\nfloat uRoughness; // @range(0.02,1.0) @step(0.01)",
+      "assets": [],
+      "links": [],
+      "kind": "guide",
+      "revision": "01876adfafbe"
+    },
+    {
+      "id": "graph-editing",
+      "title": "Édition nodale",
+      "description": "Utiliser le canevas, les modes d’exécution, les contextes et les variantes de code personnalisé.",
+      "section": "Parcours",
+      "parent": "overview",
+      "order": 3,
+      "sourceRevision": "1",
+      "locale": "fr",
+      "html": "<h2 id=\"canvas\">Canevas et panneaux<a class=\"heading-anchor\" href=\"#/fr/graph-editing/canvas\" aria-label=\"Lien vers Canevas et panneaux\">#</a></h2><p>Créez NodalMaterial, NodalUI ou HybridGraphCode, puis ouvrez Graph Studio. Le canevas, la palette, l’inspecteur, les variables et l’éditeur de code personnalisé proviennent du module UI de CyNodalGraphShader. Sélectionnez un nœud pour l’inspecter, reliez les pins compatibles et utilisez Undo / Redo pour les transactions du graphe. La recherche de palette filtre les définitions proposées.</p>\n<p>L’onglet Generated montre le résultat de la dernière génération valide. Tout enregistrer sérialise également le graphe. Les modifications d’un graphe ouvert actualisent son module virtuel pour les <a href=\"#/fr/hybrid/graph-module\">shaders hybrides</a>.</p>\n<figure data-cydoc-module=\"image\" data-cydoc-id=\"graph-workspace\" data-config=\"{&quot;id&quot;:&quot;graph-workspace&quot;,&quot;src&quot;:&quot;assets/hybrid.png&quot;,&quot;alt&quot;:&quot;Hybrid Split avec un nœud uniform, un include Slang et la couleur obtenue dans la preview&quot;,&quot;controls&quot;:&quot;minimal&quot;}\"><img src=\"assets/hybrid.png\" alt=\"Hybrid Split avec un nœud uniform, un include Slang et la couleur obtenue dans la preview\" loading=\"lazy\" decoding=\"async\"></figure><h2 id=\"contexts\">Exécution et contextes<a class=\"heading-anchor\" href=\"#/fr/graph-editing/contexts\" aria-label=\"Lien vers Exécution et contextes\">#</a></h2><p>Les graphes Dataflow décrivent les dépendances de valeurs. Les graphes Imperative utilisent aussi des variables et une exécution structurée. Changer de mode ne construit pas automatiquement une entrée d’exécution ni un contrat de sortie ; gardez les racines et le contrôle de flux valides.</p>\n<p>Les contextes Material, PostProcess, UI, Compute et Vfx filtrent les nœuds disponibles et définissent des contraintes. Material attend BaseColor, Roughness, Metallic, Normal, Emissive et Opacity. Les autres contrats intégrés utilisent OutColor. Changer de contexte ne convertit pas un graphe existant vers ce contrat.</p>\n<p>Le wrapper de preview Material fournit un éclairage de démonstration. Ce n’est pas un intégrateur complet OpenPBR. Un contexte Compute ou Vfx exige aussi une passe compute dans le projet ; choisir un contexte ne modifie pas à lui seul la déclaration de passe.</p>\n<h2 id=\"custom-code\">Code personnalisé et LWC<a class=\"heading-anchor\" href=\"#/fr/graph-editing/custom-code\" aria-label=\"Lien vers Code personnalisé et LWC\">#</a></h2><p>Custom Code modifie les variantes de langage du nœud personnalisé sélectionné. Fournissez la variante demandée par le backend cible. Les dépendances externes sont résolues par le projet ; les variantes absentes ou incompatibles produisent des diagnostics.</p>\n<p>SpecLwc et ses règles de conversion sont enregistrés pour la génération. Les opérations LWC préservent les types sémantiques de la bibliothèque ; le support matériel FP64 et les contraintes actives restent déterminants pour les doubles natifs. Utilisez l’API publique de la dépendance pour construire des spécifications spécialisées dans un hôte.</p>\n",
+      "text": "Canevas et panneaux # Créez NodalMaterial, NodalUI ou HybridGraphCode, puis ouvrez Graph Studio. Le canevas, la palette, l’inspecteur, les variables et l’éditeur de code personnalisé proviennent du module UI de CyNodalGraphShader. Sélectionnez un nœud pour l’inspecter, reliez les pins compatibles et utilisez Undo / Redo pour les transactions du graphe. La recherche de palette filtre les définitions proposées. L’onglet Generated montre le résultat de la dernière génération valide. Tout enregistrer sérialise également le graphe. Les modifications d’un graphe ouvert actualisent son module virtuel pour les shaders hybrides . Exécution et contextes # Les graphes Dataflow décrivent les dépendances de valeurs. Les graphes Imperative utilisent aussi des variables et une exécution structurée. Changer de mode ne construit pas automatiquement une entrée d’exécution ni un contrat de sortie ; gardez les racines et le contrôle de flux valides. Les contextes Material, PostProcess, UI, Compute et Vfx filtrent les nœuds disponibles et définissent des contraintes. Material attend BaseColor, Roughness, Metallic, Normal, Emissive et Opacity. Les autres contrats intégrés utilisent OutColor. Changer de contexte ne convertit pas un graphe existant vers ce contrat. Le wrapper de preview Material fournit un éclairage de démonstration. Ce n’est pas un intégrateur complet OpenPBR. Un contexte Compute ou Vfx exige aussi une passe compute dans le projet ; choisir un contexte ne modifie pas à lui seul la déclaration de passe. Code personnalisé et LWC # Custom Code modifie les variantes de langage du nœud personnalisé sélectionné. Fournissez la variante demandée par le backend cible. Les dépendances externes sont résolues par le projet ; les variantes absentes ou incompatibles produisent des diagnostics. SpecLwc et ses règles de conversion sont enregistrés pour la génération. Les opérations LWC préservent les types sémantiques de la bibliothèque ; le support matériel FP64 et les contraintes actives restent déterminants pour les doubles natifs. Utilisez l’API publique de la dépendance pour construire des spécifications spécialisées dans un hôte.",
+      "headings": [
+        {
+          "id": "canvas",
+          "text": "Canevas et panneaux",
+          "level": 2
+        },
+        {
+          "id": "contexts",
+          "text": "Exécution et contextes",
+          "level": 2
+        },
+        {
+          "id": "custom-code",
+          "text": "Code personnalisé et LWC",
+          "level": 2
+        }
+      ],
+      "anchors": [],
+      "searchSections": [
+        {
+          "anchor": "canvas",
+          "start": 22,
+          "end": 628
+        },
+        {
+          "anchor": "contexts",
+          "start": 654,
+          "end": 1521
+        },
+        {
+          "anchor": "custom-code",
+          "start": 1549,
+          "end": 2151
+        }
+      ],
+      "languages": [],
+      "code": "",
+      "assets": [
+        "assets/hybrid.png"
+      ],
+      "links": [
+        "#/fr/hybrid/graph-module"
+      ],
+      "kind": "guide",
+      "revision": "29784179131a"
+    },
+    {
+      "id": "hybrid",
+      "title": "Relier le code et les graphes",
+      "description": "Inclure un module de graphe généré et exposer des fonctions du projet comme nœuds réutilisables.",
+      "section": "Parcours",
+      "parent": "overview",
+      "order": 4,
+      "sourceRevision": "1",
+      "locale": "fr",
+      "html": "<h2 id=\"graph-module\">Utiliser un module de graphe<a class=\"heading-anchor\" href=\"#/fr/hybrid/graph-module\" aria-label=\"Lien vers Utiliser un module de graphe\">#</a></h2><p><code>Surface.cygraph</code> peut être résolu comme <code>Surface.gen.slang</code>, <code>Surface.gen.hlsl</code> ou <code>Surface.gen.glsl</code>. Ces modules sont produits à la demande ; ils n’ont pas besoin d’exister sur disque. Le template HybridGraphCode utilise :</p>\n<div class=\"code-block\"><div class=\"code-toolbar\"><span>hlsl</span><button type=\"button\" data-copy-code>Copier</button></div><pre><code class=\"language-hlsl\"><span class=\"code-line\" id=\"L1\" data-line=\"1\"><span class=\"token macro property\"><span class=\"token directive-hash\">#</span><span class=\"token directive keyword\">include</span> <span class=\"token string\">\"Surface.gen.slang\"</span></span></span><span class=\"code-line\" id=\"L2\" data-line=\"2\"><span class=\"token punctuation\">[</span><span class=\"token function\">shader</span><span class=\"token punctuation\">(</span><span class=\"token string\">\"fragment\"</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">]</span></span><span class=\"code-line\" id=\"L3\" data-line=\"3\"><span class=\"token keyword\">float4</span> <span class=\"token function\">main</span><span class=\"token punctuation\">(</span><span class=\"token punctuation\">)</span> <span class=\"token operator\">:</span> SV_Target <span class=\"token punctuation\">{</span></span><span class=\"code-line\" id=\"L4\" data-line=\"4\">    GraphInput input <span class=\"token operator\">=</span> <span class=\"token punctuation\">(</span>GraphInput<span class=\"token punctuation\">)</span><span class=\"token number\">0</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"L5\" data-line=\"5\">    GraphOutput result <span class=\"token operator\">=</span> <span class=\"token function\">EvalGraph</span><span class=\"token punctuation\">(</span>input<span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"L6\" data-line=\"6\">    <span class=\"token keyword\">return</span> result<span class=\"token punctuation\">.</span>OutColor<span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"L7\" data-line=\"7\"><span class=\"token punctuation\">}</span></span></code></pre></div><p>Slang accepte également <code>import &quot;Surface.gen.slang&quot;;</code>. Les includes GLSL exigent l’extension d’include habituelle dans le shader écrit à la main ; le module généré omet son propre <code>#version</code>. Le module virtuel HLSL fournit les attributs de binding Vulkan.</p>\n<p>Modifiez le graphe et attendez la compilation. Le résolveur utilise son snapshot ouvert : Ctrl+S n’est donc pas nécessaire pour que le nouveau résultat atteigne le shader écrit à la main. Les buffers shader ouverts remplacent eux aussi le contenu de leurs includes enregistrés.</p>\n<h2 id=\"code-functions\">Exposer une fonction du code<a class=\"heading-anchor\" href=\"#/fr/hybrid/code-functions\" aria-label=\"Lien vers Exposer une fonction du code\">#</a></h2><p>Ouvrez un fichier shader contenant une fonction numérique explicite scalaire ou vectorielle. Sa signature est enregistrée dans la bibliothèque du graphe ; son include dans le langage d’origine devient une dépendance du nœud. Choisissez la fonction dans la palette, connectez des arguments compatibles et utilisez son résultat dans une sortie.</p>\n<p>La découverte automatique couvre un ensemble restreint de fonctions float/half/int/uint explicites. Les génériques, la sélection de surcharges et les API de structures arbitraires exigent des descripteurs <code>ShaderFunction</code> enrichis par l’hôte. La découverte ne remplace pas le typage du compilateur et ne traduit pas automatiquement les variantes de langage absentes.</p>\n<h2 id=\"resolution\">Résoudre les dépendances<a class=\"heading-anchor\" href=\"#/fr/hybrid/resolution\" aria-label=\"Lien vers Résoudre les dépendances\">#</a></h2><p>La résolution examine les buffers ouverts, les fichiers et les modules virtuels en tenant compte du fichier parent et des chemins d’include. Chaque demande de compilation reçoit un snapshot. Les modifications des fichiers connus sont observées périodiquement. Ouvrez une nouvelle dépendance ou recompilez explicitement si elle n’existait pas à l’ouverture du projet.</p>\n<p>Si le GraphInput généré contient des champs, initialisez-les conformément au contrat du graphe. Ne recopiez pas l’initialisation d’entrée vide du template dans un graphe exigeant de vraies entrées de scène.</p>\n",
+      "text": "Utiliser un module de graphe # Surface.cygraph peut être résolu comme Surface.gen.slang , Surface.gen.hlsl ou Surface.gen.glsl . Ces modules sont produits à la demande ; ils n’ont pas besoin d’exister sur disque. Le template HybridGraphCode utilise : hlsl Copier # include \"Surface.gen.slang\" [ shader ( \"fragment\" ) ] float4 main ( ) : SV_Target { GraphInput input = ( GraphInput ) 0 ; GraphOutput result = EvalGraph ( input ) ; return result . OutColor ; } Slang accepte également import \"Surface.gen.slang\"; . Les includes GLSL exigent l’extension d’include habituelle dans le shader écrit à la main ; le module généré omet son propre #version . Le module virtuel HLSL fournit les attributs de binding Vulkan. Modifiez le graphe et attendez la compilation. Le résolveur utilise son snapshot ouvert : Ctrl+S n’est donc pas nécessaire pour que le nouveau résultat atteigne le shader écrit à la main. Les buffers shader ouverts remplacent eux aussi le contenu de leurs includes enregistrés. Exposer une fonction du code # Ouvrez un fichier shader contenant une fonction numérique explicite scalaire ou vectorielle. Sa signature est enregistrée dans la bibliothèque du graphe ; son include dans le langage d’origine devient une dépendance du nœud. Choisissez la fonction dans la palette, connectez des arguments compatibles et utilisez son résultat dans une sortie. La découverte automatique couvre un ensemble restreint de fonctions float/half/int/uint explicites. Les génériques, la sélection de surcharges et les API de structures arbitraires exigent des descripteurs ShaderFunction enrichis par l’hôte. La découverte ne remplace pas le typage du compilateur et ne traduit pas automatiquement les variantes de langage absentes. Résoudre les dépendances # La résolution examine les buffers ouverts, les fichiers et les modules virtuels en tenant compte du fichier parent et des chemins d’include. Chaque demande de compilation reçoit un snapshot. Les modifications des fichiers connus sont observées périodiquement. Ouvrez une nouvelle dépendance ou recompilez explicitement si elle n’existait pas à l’ouverture du projet. Si le GraphInput généré contient des champs, initialisez-les conformément au contrat du graphe. Ne recopiez pas l’initialisation d’entrée vide du template dans un graphe exigeant de vraies entrées de scène. #include \"Surface.gen.slang\" [shader(\"fragment\")] float4 main() : SV_Target { GraphInput input = (GraphInput)0; GraphOutput result = EvalGraph(input); return result.OutColor; }",
+      "headings": [
+        {
+          "id": "graph-module",
+          "text": "Utiliser un module de graphe",
+          "level": 2
+        },
+        {
+          "id": "code-functions",
+          "text": "Exposer une fonction du code",
+          "level": 2
+        },
+        {
+          "id": "resolution",
+          "text": "Résoudre les dépendances",
+          "level": 2
+        }
+      ],
+      "anchors": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L6",
+        "L7"
+      ],
+      "searchSections": [
+        {
+          "anchor": "graph-module",
+          "start": 31,
+          "end": 990
+        },
+        {
+          "anchor": "code-functions",
+          "start": 1022,
+          "end": 1729
+        },
+        {
+          "anchor": "resolution",
+          "start": 1757,
+          "end": 2330
+        }
+      ],
+      "languages": [
+        "hlsl"
+      ],
+      "code": "#include \"Surface.gen.slang\"\n[shader(\"fragment\")]\nfloat4 main() : SV_Target {\n    GraphInput input = (GraphInput)0;\n    GraphOutput result = EvalGraph(input);\n    return result.OutColor;\n}",
+      "assets": [],
+      "links": [],
+      "kind": "guide",
+      "revision": "784180480223"
+    },
+    {
+      "id": "overview",
+      "title": "CyShaderEditor",
+      "description": "Modifier du code et des graphes shader, inspecter le résultat compilé et le prévisualiser avec Vulkan.",
+      "section": "Guide",
+      "order": 0,
+      "sourceRevision": "1",
+      "locale": "fr",
+      "html": "<h2 id=\"start\">Commencer ici<a class=\"heading-anchor\" href=\"#/fr/overview/start\" aria-label=\"Lien vers Commencer ici\">#</a></h2><p>CyShaderEditor est un atelier de shaders C++20 destiné aux programmeurs graphiques et aux artistes techniques. Modifiez du Slang, HLSL ou GLSL, travaillez dans un graphe nodal et observez une preview Vulkan à côté du source. La version 0.1.0 est une version de développement avec les limites décrites dans <a href=\"#/fr/preview/limits\">Preview et débogage</a>.</p>\n<p>Choisissez un <a href=\"#/fr/quickstart/templates\">projet de départ</a>, puis suivez le parcours <a href=\"#/fr/code-editing/editing\">code</a>, <a href=\"#/fr/graph-editing/canvas\">graphe</a> ou <a href=\"#/fr/hybrid/graph-module\">hybride</a>. F1 ouvre ce manuel ; Help propose des liens directs vers les principales tâches.</p>\n<figure data-cydoc-module=\"image\" data-cydoc-id=\"workspace\" data-config=\"{&quot;id&quot;:&quot;workspace&quot;,&quot;src&quot;:&quot;assets/code-ide.png&quot;,&quot;alt&quot;:&quot;CyShaderEditor avec le code shader, une sphère en preview, les paramètres réfléchis et les temps GPU&quot;,&quot;controls&quot;:&quot;minimal&quot;}\"><img src=\"assets/code-ide.png\" alt=\"CyShaderEditor avec le code shader, une sphère en preview, les paramètres réfléchis et les temps GPU\" loading=\"lazy\" decoding=\"async\"></figure><h2 id=\"workspace\">Espaces de travail<a class=\"heading-anchor\" href=\"#/fr/overview/workspace\" aria-label=\"Lien vers Espaces de travail\">#</a></h2><ul>\n<li><strong>Project</strong> : sélectionner une passe et ouvrir son code ou son graphe.</li>\n<li><strong>Code / Graph Studio</strong> : modifier le source ou manipuler le graphe courant.</li>\n<li><strong>Preview &amp; GPU Debug</strong> : choisir un mode, contrôler le temps et inspecter les pixels.</li>\n<li><strong>Parameters</strong> : modifier les uniforms réfléchis et choisir les chemins des textures.</li>\n<li><strong>Diagnostics</strong> : suivre les messages du compilateur ou du serveur de langage.</li>\n<li><strong>Cross Compiler / SPIR-V</strong> : examiner les traductions, l’assembleur et le diff d’optimisation.</li>\n</ul>\n<p>Workspace propose les dispositions Code IDE, Nodal Studio et Hybrid Split. Faites glisser l’onglet d’un panneau pour l’ancrer ailleurs. La compilation valide suivante remplace le shader actif ; une modification invalide conserve le pipeline GPU valide précédent.</p>\n<h2 id=\"projects\">Projets et intégration<a class=\"heading-anchor\" href=\"#/fr/overview/projects\" aria-label=\"Lien vers Projets et intégration\">#</a></h2><p>Les projets utilisent le format JSON versionné <code>.cyshaderproj</code> et des fichiers shader ordinaires. Les graphes utilisent <code>.cygraph</code>. La <a href=\"#/fr/project-format/schema\">référence du projet</a> explique passes, paramètres et chemins. Un hôte peut réutiliser <a href=\"#/fr/api/layers\">Core, VulkanPreview ou WorkspaceUI</a> indépendamment du backend de fenêtre desktop.</p>\n",
+      "text": "Commencer ici # CyShaderEditor est un atelier de shaders C++20 destiné aux programmeurs graphiques et aux artistes techniques. Modifiez du Slang, HLSL ou GLSL, travaillez dans un graphe nodal et observez une preview Vulkan à côté du source. La version 0.1.0 est une version de développement avec les limites décrites dans Preview et débogage . Choisissez un projet de départ , puis suivez le parcours code , graphe ou hybride . F1 ouvre ce manuel ; Help propose des liens directs vers les principales tâches. Espaces de travail # Project : sélectionner une passe et ouvrir son code ou son graphe. Code / Graph Studio : modifier le source ou manipuler le graphe courant. Preview & GPU Debug : choisir un mode, contrôler le temps et inspecter les pixels. Parameters : modifier les uniforms réfléchis et choisir les chemins des textures. Diagnostics : suivre les messages du compilateur ou du serveur de langage. Cross Compiler / SPIR-V : examiner les traductions, l’assembleur et le diff d’optimisation. Workspace propose les dispositions Code IDE, Nodal Studio et Hybrid Split. Faites glisser l’onglet d’un panneau pour l’ancrer ailleurs. La compilation valide suivante remplace le shader actif ; une modification invalide conserve le pipeline GPU valide précédent. Projets et intégration # Les projets utilisent le format JSON versionné .cyshaderproj et des fichiers shader ordinaires. Les graphes utilisent .cygraph . La référence du projet explique passes, paramètres et chemins. Un hôte peut réutiliser Core, VulkanPreview ou WorkspaceUI indépendamment du backend de fenêtre desktop.",
+      "headings": [
+        {
+          "id": "start",
+          "text": "Commencer ici",
+          "level": 2
+        },
+        {
+          "id": "workspace",
+          "text": "Espaces de travail",
+          "level": 2
+        },
+        {
+          "id": "projects",
+          "text": "Projets et intégration",
+          "level": 2
+        }
+      ],
+      "anchors": [],
+      "searchSections": [
+        {
+          "anchor": "start",
+          "start": 16,
+          "end": 508
+        },
+        {
+          "anchor": "workspace",
+          "start": 530,
+          "end": 1264
+        },
+        {
+          "anchor": "projects",
+          "start": 1290,
+          "end": 1586
+        }
+      ],
+      "languages": [],
+      "code": "",
+      "assets": [
+        "assets/code-ide.png"
+      ],
+      "links": [
+        "#/fr/preview/limits",
+        "#/fr/quickstart/templates",
+        "#/fr/code-editing/editing",
+        "#/fr/graph-editing/canvas",
+        "#/fr/hybrid/graph-module",
+        "#/fr/project-format/schema",
+        "#/fr/api/layers"
+      ],
+      "kind": "guide",
+      "revision": "a226a3a38280"
+    },
+    {
+      "id": "preview",
+      "title": "Preview, paramètres et débogage GPU",
+      "description": "Rendre des shaders graphiques ou compute, inspecter les pixels flottants et capturer les résultats.",
+      "section": "Parcours",
+      "parent": "overview",
+      "order": 5,
+      "sourceRevision": "1",
+      "locale": "fr",
+      "html": "<h2 id=\"modes\">Modes de preview<a class=\"heading-anchor\" href=\"#/fr/preview/modes\" aria-label=\"Lien vers Modes de preview\">#</a></h2><table>\n<thead>\n<tr>\n<th>Mode</th>\n<th>Utilisation</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>Frame2D</td>\n<td>Shaders plein écran et post-traitement ; feedback optionnel de l’image précédente</td>\n</tr>\n<tr>\n<td>Mesh3D</td>\n<td>Sphère, ShaderBall, cube, plan, tore ou mesh triangulé OBJ/GLB/glTF importé</td>\n</tr>\n<tr>\n<td>UiFrame</td>\n<td>Sortie bidimensionnelle composée sur un damier alpha</td>\n</tr>\n<tr>\n<td>ComputeLab</td>\n<td>Dispatcher un shader compute et inspecter son image et son buffer structuré</td>\n</tr>\n<tr>\n<td>MultiPass</td>\n<td>Exécuter les passes déclarées dans l’ordre et inspecter une sortie intermédiaire</td>\n</tr>\n</tbody></table>\n<p>Mesh3D utilise une caméra orbitale et un fond procédural ou chargé depuis une image. Entrez le chemin du mesh ou de l’environnement puis appuyez sur Entrée pour le charger. L’importeur glTF lit les attributs des triangles ; animation, skinning et pipeline complet de scène transformée ne font pas partie de son périmètre.</p>\n<figure data-cydoc-module=\"image\" data-cydoc-id=\"compute-workspace\" data-config=\"{&quot;id&quot;:&quot;compute-workspace&quot;,&quot;src&quot;:&quot;assets/compute.png&quot;,&quot;alt&quot;:&quot;ComputeLab avec une image écrite en HLSL et un DataGrid contenant les valeurs relues du buffer structuré&quot;,&quot;controls&quot;:&quot;minimal&quot;}\"><img src=\"assets/compute.png\" alt=\"ComputeLab avec une image écrite en HLSL et un DataGrid contenant les valeurs relues du buffer structuré\" loading=\"lazy\" decoding=\"async\"></figure><h2 id=\"parameters\">Paramètres réfléchis<a class=\"heading-anchor\" href=\"#/fr/preview/parameters\" aria-label=\"Lien vers Paramètres réfléchis\">#</a></h2><p>La preview crée les layouts de descripteurs et buffers depuis la réflexion du converter. Les membres uniform apparaissent dans Parameters, avec plages, couleurs et chemins de texture selon les cas. Temps, résolution, souris, matrices caméra/modèle, lumière et builtins UI sont fournis automatiquement. Les expressions preshader CPU sont évaluées avant l’upload et leurs paramètres source restent éditables.</p>\n<p>Resolution contrôle la cible de rendu. ComputeLab expose les nombres de groupes de dispatch ; zéro en X/Y les déduit de la résolution et de la taille de groupe réfléchie. Le shader doit traiter correctement les threads de bord. Les valeurs du buffer structuré sont présentées comme des cellules flottantes relues.</p>\n<p>En MultiPass, la première image échantillonnée sans texture explicite reçoit la sortie de la passe précédente. Sélectionnez une passe du projet pour inspecter cette étape. L’option de feedback Frame2D route à la place l’image précédente vers la première image échantillonnée, souvent nommée <code>iChannel0</code>.</p>\n<h2 id=\"inspection\">Inspecter et capturer<a class=\"heading-anchor\" href=\"#/fr/preview/inspection\" aria-label=\"Lien vers Inspecter et capturer\">#</a></h2><p>Survolez la preview pour afficher coordonnées pixel/UV, valeurs RGBA32F brutes, luminance, indicateurs NaN/Inf et loupe 9×9. Les vues RGB, canaux individuels, luminance, fausses couleurs HDR et NaN/Inf facilitent l’inspection. Normales et UV utilisent des shaders de diagnostic ; Wireframe dépend du remplissage non solide du GPU.</p>\n<p>Les timestamps GPU sont tracés en microsecondes, avec des valeurs par passe pour une chaîne. Le statut distingue une couche de validation active d’une validation désactivée. Play, Pause, Step, Reset et Speed contrôlent le temps fourni aux shaders.</p>\n<p>PNG et HDR écrivent <code>capture.png</code> / <code>capture.hdr</code> dans le dossier du projet. PNG utilise la transformation d’affichage ; HDR conserve les couleurs flottantes.</p>\n<h2 id=\"limits\">Limites de ressources et plateformes<a class=\"heading-anchor\" href=\"#/fr/preview/limits\" aria-label=\"Lien vers Limites de ressources et plateformes\">#</a></h2><p>L’auto-binding standard prend en charge les buffers ordinaires, push constants, samplers et images 2D non array, non depth et non multisamplées. Les storage images sont en rgba32f. Les kinds non pris en charge, tableaux runtime de descripteurs et contrats d’image incompatibles sont refusés en conservant la dernière preview disponible. L’adaptateur vertex automatique traite les entrées float scalaires/vecteurs courantes ; fournissez un vertex shader pour un contrat spécialisé.</p>\n<p>La preview est limitée à 2048² et un buffer à 64 Mio. La présentation passe par readback GPU puis upload d’une texture SDL, avec allocations CPU de snapshots. Ce rendu n’est ni zero-copy ni zero-allocation. Aucun décodeur EXR ni pipeline IBL précalculé n’est fourni. Windows x64 est la cible desktop validée ; Linux et macOS demandent une validation distincte.</p>\n",
+      "text": "Modes de preview # Mode Utilisation Frame2D Shaders plein écran et post-traitement ; feedback optionnel de l’image précédente Mesh3D Sphère, ShaderBall, cube, plan, tore ou mesh triangulé OBJ/GLB/glTF importé UiFrame Sortie bidimensionnelle composée sur un damier alpha ComputeLab Dispatcher un shader compute et inspecter son image et son buffer structuré MultiPass Exécuter les passes déclarées dans l’ordre et inspecter une sortie intermédiaire Mesh3D utilise une caméra orbitale et un fond procédural ou chargé depuis une image. Entrez le chemin du mesh ou de l’environnement puis appuyez sur Entrée pour le charger. L’importeur glTF lit les attributs des triangles ; animation, skinning et pipeline complet de scène transformée ne font pas partie de son périmètre. Paramètres réfléchis # La preview crée les layouts de descripteurs et buffers depuis la réflexion du converter. Les membres uniform apparaissent dans Parameters, avec plages, couleurs et chemins de texture selon les cas. Temps, résolution, souris, matrices caméra/modèle, lumière et builtins UI sont fournis automatiquement. Les expressions preshader CPU sont évaluées avant l’upload et leurs paramètres source restent éditables. Resolution contrôle la cible de rendu. ComputeLab expose les nombres de groupes de dispatch ; zéro en X/Y les déduit de la résolution et de la taille de groupe réfléchie. Le shader doit traiter correctement les threads de bord. Les valeurs du buffer structuré sont présentées comme des cellules flottantes relues. En MultiPass, la première image échantillonnée sans texture explicite reçoit la sortie de la passe précédente. Sélectionnez une passe du projet pour inspecter cette étape. L’option de feedback Frame2D route à la place l’image précédente vers la première image échantillonnée, souvent nommée iChannel0 . Inspecter et capturer # Survolez la preview pour afficher coordonnées pixel/UV, valeurs RGBA32F brutes, luminance, indicateurs NaN/Inf et loupe 9×9. Les vues RGB, canaux individuels, luminance, fausses couleurs HDR et NaN/Inf facilitent l’inspection. Normales et UV utilisent des shaders de diagnostic ; Wireframe dépend du remplissage non solide du GPU. Les timestamps GPU sont tracés en microsecondes, avec des valeurs par passe pour une chaîne. Le statut distingue une couche de validation active d’une validation désactivée. Play, Pause, Step, Reset et Speed contrôlent le temps fourni aux shaders. PNG et HDR écrivent capture.png / capture.hdr dans le dossier du projet. PNG utilise la transformation d’affichage ; HDR conserve les couleurs flottantes. Limites de ressources et plateformes # L’auto-binding standard prend en charge les buffers ordinaires, push constants, samplers et images 2D non array, non depth et non multisamplées. Les storage images sont en rgba32f. Les kinds non pris en charge, tableaux runtime de descripteurs et contrats d’image incompatibles sont refusés en conservant la dernière preview disponible. L’adaptateur vertex automatique traite les entrées float scalaires/vecteurs courantes ; fournissez un vertex shader pour un contrat spécialisé. La preview est limitée à 2048² et un buffer à 64 Mio. La présentation passe par readback GPU puis upload d’une texture SDL, avec allocations CPU de snapshots. Ce rendu n’est ni zero-copy ni zero-allocation. Aucun décodeur EXR ni pipeline IBL précalculé n’est fourni. Windows x64 est la cible desktop validée ; Linux et macOS demandent une validation distincte.",
+      "headings": [
+        {
+          "id": "modes",
+          "text": "Modes de preview",
+          "level": 2
+        },
+        {
+          "id": "parameters",
+          "text": "Paramètres réfléchis",
+          "level": 2
+        },
+        {
+          "id": "inspection",
+          "text": "Inspecter et capturer",
+          "level": 2
+        },
+        {
+          "id": "limits",
+          "text": "Limites de ressources et plateformes",
+          "level": 2
+        }
+      ],
+      "anchors": [],
+      "searchSections": [
+        {
+          "anchor": "modes",
+          "start": 19,
+          "end": 769
+        },
+        {
+          "anchor": "parameters",
+          "start": 793,
+          "end": 1816
+        },
+        {
+          "anchor": "inspection",
+          "start": 1841,
+          "end": 2574
+        },
+        {
+          "anchor": "limits",
+          "start": 2614,
+          "end": 3455
+        }
+      ],
+      "languages": [],
+      "code": "",
+      "assets": [
+        "assets/compute.png"
+      ],
+      "links": [],
+      "kind": "guide",
+      "revision": "44d1e68477bb"
+    },
+    {
+      "id": "project-format",
+      "title": "Référence du fichier projet",
+      "description": "Déclarer passes, chemins d’include, paramètres et textures dans un projet JSON versionné.",
+      "section": "Référence",
+      "parent": "overview",
+      "order": 6,
+      "sourceRevision": "1",
+      "locale": "fr",
+      "html": "<h2 id=\"schema\">Schéma version 1<a class=\"heading-anchor\" href=\"#/fr/project-format/schema\" aria-label=\"Lien vers Schéma version 1\">#</a></h2><p>Un <code>.cyshaderproj</code> est un fichier JSON ordinaire. Les chemins relatifs partent de son dossier. Les versions inconnues, noms de passes dupliqués et déclarations invalides sont refusés.</p>\n<div class=\"code-block\"><div class=\"code-toolbar\"><span>json</span><button type=\"button\" data-copy-code>Copier</button></div><pre><code class=\"language-json\"><span class=\"code-line\" id=\"L1\" data-line=\"1\"><span class=\"token punctuation\">{</span></span><span class=\"code-line\" id=\"L2\" data-line=\"2\">  <span class=\"token property\">\"version\"</span><span class=\"token operator\">:</span> <span class=\"token number\">1</span><span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L3\" data-line=\"3\">  <span class=\"token property\">\"name\"</span><span class=\"token operator\">:</span> <span class=\"token string\">\"ColorLab\"</span><span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L4\" data-line=\"4\">  <span class=\"token property\">\"previewMode\"</span><span class=\"token operator\">:</span> <span class=\"token string\">\"Frame2D\"</span><span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L5\" data-line=\"5\">  <span class=\"token property\">\"defaultLanguage\"</span><span class=\"token operator\">:</span> <span class=\"token string\">\"Slang\"</span><span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L6\" data-line=\"6\">  <span class=\"token property\">\"includePaths\"</span><span class=\"token operator\">:</span> <span class=\"token punctuation\">[</span><span class=\"token string\">\".\"</span><span class=\"token punctuation\">]</span><span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L7\" data-line=\"7\">  <span class=\"token property\">\"defines\"</span><span class=\"token operator\">:</span> <span class=\"token punctuation\">[</span><span class=\"token punctuation\">{</span><span class=\"token property\">\"name\"</span><span class=\"token operator\">:</span><span class=\"token string\">\"USE_COLOR\"</span><span class=\"token punctuation\">,</span><span class=\"token property\">\"value\"</span><span class=\"token operator\">:</span><span class=\"token string\">\"1\"</span><span class=\"token punctuation\">}</span><span class=\"token punctuation\">]</span><span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L8\" data-line=\"8\">  <span class=\"token property\">\"graphs\"</span><span class=\"token operator\">:</span> <span class=\"token punctuation\">[</span><span class=\"token string\">\"Surface.cygraph\"</span><span class=\"token punctuation\">]</span><span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L9\" data-line=\"9\">  <span class=\"token property\">\"passes\"</span><span class=\"token operator\">:</span> <span class=\"token punctuation\">[</span><span class=\"token punctuation\">{</span></span><span class=\"code-line\" id=\"L10\" data-line=\"10\">    <span class=\"token property\">\"name\"</span><span class=\"token operator\">:</span><span class=\"token string\">\"MainPass\"</span><span class=\"token punctuation\">,</span> <span class=\"token property\">\"kind\"</span><span class=\"token operator\">:</span><span class=\"token string\">\"Graphics\"</span><span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L11\" data-line=\"11\">    <span class=\"token property\">\"fragment\"</span><span class=\"token operator\">:</span><span class=\"token string\">\"main.frag.slang\"</span><span class=\"token punctuation\">,</span> <span class=\"token property\">\"entryFragment\"</span><span class=\"token operator\">:</span><span class=\"token string\">\"main\"</span><span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L12\" data-line=\"12\">    <span class=\"token property\">\"renderTarget\"</span><span class=\"token operator\">:</span><span class=\"token string\">\"Swapchain\"</span></span><span class=\"code-line\" id=\"L13\" data-line=\"13\">  <span class=\"token punctuation\">}</span><span class=\"token punctuation\">]</span><span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L14\" data-line=\"14\">  <span class=\"token property\">\"parameters\"</span><span class=\"token operator\">:</span> <span class=\"token punctuation\">{</span><span class=\"token property\">\"uExposure\"</span><span class=\"token operator\">:</span><span class=\"token number\">1.0</span><span class=\"token punctuation\">,</span><span class=\"token property\">\"uTint\"</span><span class=\"token operator\">:</span><span class=\"token punctuation\">[</span><span class=\"token number\">0.85</span><span class=\"token punctuation\">,</span><span class=\"token number\">0.25</span><span class=\"token punctuation\">,</span><span class=\"token number\">0.15</span><span class=\"token punctuation\">,</span><span class=\"token number\">1.0</span><span class=\"token punctuation\">]</span><span class=\"token punctuation\">}</span><span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L15\" data-line=\"15\">  <span class=\"token property\">\"textures\"</span><span class=\"token operator\">:</span> <span class=\"token punctuation\">{</span><span class=\"token punctuation\">}</span></span><span class=\"code-line\" id=\"L16\" data-line=\"16\"><span class=\"token punctuation\">}</span></span></code></pre></div><h2 id=\"passes\">Passes et valeurs<a class=\"heading-anchor\" href=\"#/fr/project-format/passes\" aria-label=\"Lien vers Passes et valeurs\">#</a></h2><p>Les passes graphiques utilisent <code>fragment</code>, un <code>vertex</code> optionnel et <code>entryFragment</code> / <code>entryVertex</code>. Les passes compute utilisent <code>kind: Compute</code>, <code>compute</code> et <code>entryCompute</code>. Les entrées s’appellent <code>main</code> par défaut. Un <code>.cygraph</code> peut servir de source à une passe nodale.</p>\n<p><code>previewMode</code> vaut Frame2D, Mesh3D, UiFrame, ComputeLab ou MultiPass. <code>defaultLanguage</code> vaut Slang, GLSL ou HLSL ; les extensions des fichiers sélectionnent le frontend réel. Parameters contient les valeurs scalaires ou vectorielles par défaut. Textures associe les noms de ressources réfléchis aux chemins d’images locales.</p>\n<p><code>renderTarget</code> est conservé comme métadonnée du projet. La preview multipasse standard chaîne actuellement les passes dans l’ordre de déclaration, sans interpréter un graphe arbitraire de dépendances entre cibles. Les noms de paramètres du projet sont partagés entre les passes.</p>\n",
+      "text": "Schéma version 1 # Un .cyshaderproj est un fichier JSON ordinaire. Les chemins relatifs partent de son dossier. Les versions inconnues, noms de passes dupliqués et déclarations invalides sont refusés. json Copier { \"version\" : 1 , \"name\" : \"ColorLab\" , \"previewMode\" : \"Frame2D\" , \"defaultLanguage\" : \"Slang\" , \"includePaths\" : [ \".\" ] , \"defines\" : [ { \"name\" : \"USE_COLOR\" , \"value\" : \"1\" } ] , \"graphs\" : [ \"Surface.cygraph\" ] , \"passes\" : [ { \"name\" : \"MainPass\" , \"kind\" : \"Graphics\" , \"fragment\" : \"main.frag.slang\" , \"entryFragment\" : \"main\" , \"renderTarget\" : \"Swapchain\" } ] , \"parameters\" : { \"uExposure\" : 1.0 , \"uTint\" : [ 0.85 , 0.25 , 0.15 , 1.0 ] } , \"textures\" : { } } Passes et valeurs # Les passes graphiques utilisent fragment , un vertex optionnel et entryFragment / entryVertex . Les passes compute utilisent kind: Compute , compute et entryCompute . Les entrées s’appellent main par défaut. Un .cygraph peut servir de source à une passe nodale. previewMode vaut Frame2D, Mesh3D, UiFrame, ComputeLab ou MultiPass. defaultLanguage vaut Slang, GLSL ou HLSL ; les extensions des fichiers sélectionnent le frontend réel. Parameters contient les valeurs scalaires ou vectorielles par défaut. Textures associe les noms de ressources réfléchis aux chemins d’images locales. renderTarget est conservé comme métadonnée du projet. La preview multipasse standard chaîne actuellement les passes dans l’ordre de déclaration, sans interpréter un graphe arbitraire de dépendances entre cibles. Les noms de paramètres du projet sont partagés entre les passes. { \"version\": 1, \"name\": \"ColorLab\", \"previewMode\": \"Frame2D\", \"defaultLanguage\": \"Slang\", \"includePaths\": [\".\"], \"defines\": [{\"name\":\"USE_COLOR\",\"value\":\"1\"}], \"graphs\": [\"Surface.cygraph\"], \"passes\": [{ \"name\":\"MainPass\", \"kind\":\"Graphics\", \"fragment\":\"main.frag.slang\", \"entryFragment\":\"main\", \"renderTarget\":\"Swapchain\" }], \"parameters\": {\"uExposure\":1.0,\"uTint\":[0.85,0.25,0.15,1.0]}, \"textures\": {} }",
+      "headings": [
+        {
+          "id": "schema",
+          "text": "Schéma version 1",
+          "level": 2
+        },
+        {
+          "id": "passes",
+          "text": "Passes et valeurs",
+          "level": 2
+        }
+      ],
+      "anchors": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L6",
+        "L7",
+        "L8",
+        "L9",
+        "L10",
+        "L11",
+        "L12",
+        "L13",
+        "L14",
+        "L15",
+        "L16"
+      ],
+      "searchSections": [
+        {
+          "anchor": "schema",
+          "start": 19,
+          "end": 684
+        },
+        {
+          "anchor": "passes",
+          "start": 705,
+          "end": 1564
+        }
+      ],
+      "languages": [
+        "json"
+      ],
+      "code": "{\n  \"version\": 1,\n  \"name\": \"ColorLab\",\n  \"previewMode\": \"Frame2D\",\n  \"defaultLanguage\": \"Slang\",\n  \"includePaths\": [\".\"],\n  \"defines\": [{\"name\":\"USE_COLOR\",\"value\":\"1\"}],\n  \"graphs\": [\"Surface.cygraph\"],\n  \"passes\": [{\n    \"name\":\"MainPass\", \"kind\":\"Graphics\",\n    \"fragment\":\"main.frag.slang\", \"entryFragment\":\"main\",\n    \"renderTarget\":\"Swapchain\"\n  }],\n  \"parameters\": {\"uExposure\":1.0,\"uTint\":[0.85,0.25,0.15,1.0]},\n  \"textures\": {}\n}",
+      "assets": [],
+      "links": [],
+      "kind": "guide",
+      "revision": "378dc8b69e2c"
+    },
+    {
+      "id": "quickstart",
+      "title": "Votre premier shader",
+      "description": "Créer un projet de départ, modifier un paramètre et enregistrer le travail.",
+      "section": "Guide",
+      "parent": "overview",
+      "order": 1,
+      "sourceRevision": "1",
+      "locale": "fr",
+      "html": "<h2 id=\"first-shader\">Ouvrir un projet<a class=\"heading-anchor\" href=\"#/fr/quickstart/first-shader\" aria-label=\"Lien vers Ouvrir un projet\">#</a></h2><p>Lancez l’application. Le premier lancement crée un projet de travail Slang PBR dans <code>workspace/</code> auprès de l’exécutable. Ce dossier doit être accessible en écriture. Vous pouvez aussi utiliser File &gt; Open ou glisser un fichier <code>.cyshaderproj</code> dans la fenêtre.</p>\n<ol>\n<li>Choisissez File &gt; New from template &gt; SlangPBR.</li>\n<li>Attendez l’apparition de la sphère dans Preview &amp; GPU Debug.</li>\n<li>Modifiez <code>uTint</code> ou <code>uRoughness</code> dans Parameters. La preview change sans modifier le shader.</li>\n<li>Ouvrez l’onglet Code et faites une modification. La compilation commence après une courte pause de saisie.</li>\n<li>Appuyez sur Ctrl+S pour enregistrer les buffers, le graphe et les valeurs des paramètres du projet.</li>\n</ol>\n<p>Un template n’est créé que si son projet de travail n’existe pas encore. Le sélectionner de nouveau rouvre la copie de travail existante.</p>\n<h2 id=\"templates\">Choisir un template<a class=\"heading-anchor\" href=\"#/fr/quickstart/templates\" aria-label=\"Lien vers Choisir un template\">#</a></h2><table>\n<thead>\n<tr>\n<th>Template</th>\n<th>Tâche de départ</th>\n<th>Preview</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>SlangPBR</td>\n<td>Éclairage de surface en Slang</td>\n<td>Mesh3D</td>\n</tr>\n<tr>\n<td>GLSLShadertoy</td>\n<td>Couleur plein écran pilotée par le temps et les coordonnées</td>\n<td>Frame2D</td>\n</tr>\n<tr>\n<td>HLSLCompute</td>\n<td>Écrire une image et un buffer structuré</td>\n<td>ComputeLab</td>\n</tr>\n<tr>\n<td>NodalMaterial</td>\n<td>Sorties de matériau issues d’un graphe</td>\n<td>Mesh3D</td>\n</tr>\n<tr>\n<td>NodalUI</td>\n<td>Couleur produite par un graphe avec alpha</td>\n<td>UiFrame</td>\n</tr>\n<tr>\n<td>HybridGraphCode</td>\n<td>Inclure un module de graphe généré dans du Slang écrit à la main</td>\n<td>Frame2D</td>\n</tr>\n</tbody></table>\n<h2 id=\"shortcuts\">Raccourcis courants<a class=\"heading-anchor\" href=\"#/fr/quickstart/shortcuts\" aria-label=\"Lien vers Raccourcis courants\">#</a></h2><table>\n<thead>\n<tr>\n<th>Action</th>\n<th>Raccourci</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>Tout enregistrer</td>\n<td>Ctrl+S</td>\n</tr>\n<tr>\n<td>Ouvrir</td>\n<td>Ctrl+O</td>\n</tr>\n<tr>\n<td>Palette de commandes</td>\n<td>Ctrl+Shift+P</td>\n</tr>\n<tr>\n<td>Recompiler</td>\n<td>F5</td>\n</tr>\n<tr>\n<td>Documentation</td>\n<td>F1</td>\n</tr>\n<tr>\n<td>Complétion</td>\n<td>Ctrl+Space</td>\n</tr>\n<tr>\n<td>Définition</td>\n<td>F12</td>\n</tr>\n<tr>\n<td>Aide de signature</td>\n<td>Ctrl+Shift+Space</td>\n</tr>\n</tbody></table>\n<p>Les actions du serveur de langage concernent Slang/HLSL lorsque <code>slangd</code> est disponible. Consultez <a href=\"#/fr/code-editing/language-server\">Édition de code</a> pour le fonctionnement sans serveur.</p>\n",
+      "text": "Ouvrir un projet # Lancez l’application. Le premier lancement crée un projet de travail Slang PBR dans workspace/ auprès de l’exécutable. Ce dossier doit être accessible en écriture. Vous pouvez aussi utiliser File > Open ou glisser un fichier .cyshaderproj dans la fenêtre. Choisissez File > New from template > SlangPBR. Attendez l’apparition de la sphère dans Preview & GPU Debug. Modifiez uTint ou uRoughness dans Parameters. La preview change sans modifier le shader. Ouvrez l’onglet Code et faites une modification. La compilation commence après une courte pause de saisie. Appuyez sur Ctrl+S pour enregistrer les buffers, le graphe et les valeurs des paramètres du projet. Un template n’est créé que si son projet de travail n’existe pas encore. Le sélectionner de nouveau rouvre la copie de travail existante. Choisir un template # Template Tâche de départ Preview SlangPBR Éclairage de surface en Slang Mesh3D GLSLShadertoy Couleur plein écran pilotée par le temps et les coordonnées Frame2D HLSLCompute Écrire une image et un buffer structuré ComputeLab NodalMaterial Sorties de matériau issues d’un graphe Mesh3D NodalUI Couleur produite par un graphe avec alpha UiFrame HybridGraphCode Inclure un module de graphe généré dans du Slang écrit à la main Frame2D Raccourcis courants # Action Raccourci Tout enregistrer Ctrl+S Ouvrir Ctrl+O Palette de commandes Ctrl+Shift+P Recompiler F5 Documentation F1 Complétion Ctrl+Space Définition F12 Aide de signature Ctrl+Shift+Space Les actions du serveur de langage concernent Slang/HLSL lorsque slangd est disponible. Consultez Édition de code pour le fonctionnement sans serveur.",
+      "headings": [
+        {
+          "id": "first-shader",
+          "text": "Ouvrir un projet",
+          "level": 2
+        },
+        {
+          "id": "templates",
+          "text": "Choisir un template",
+          "level": 2
+        },
+        {
+          "id": "shortcuts",
+          "text": "Raccourcis courants",
+          "level": 2
+        }
+      ],
+      "anchors": [],
+      "searchSections": [
+        {
+          "anchor": "first-shader",
+          "start": 19,
+          "end": 817
+        },
+        {
+          "anchor": "templates",
+          "start": 840,
+          "end": 1270
+        },
+        {
+          "anchor": "shortcuts",
+          "start": 1293,
+          "end": 1634
+        }
+      ],
+      "languages": [],
+      "code": "",
+      "assets": [],
+      "links": [
+        "#/fr/code-editing/language-server"
+      ],
+      "kind": "guide",
+      "revision": "fa4527597242"
+    },
+    {
+      "id": "troubleshooting",
+      "title": "Dépannage",
+      "description": "Trouver la cause d’une preview absente, d’un module de graphe introuvable ou d’une complétion indisponible.",
+      "section": "Guide",
+      "parent": "overview",
+      "order": 8,
+      "sourceRevision": "1",
+      "locale": "fr",
+      "html": "<h2 id=\"preview\">La preview est absente ou inchangée<a class=\"heading-anchor\" href=\"#/fr/troubleshooting/preview\" aria-label=\"Lien vers La preview est absente ou inchangée\">#</a></h2><p>Consultez Diagnostics et le statut de Preview &amp; GPU Debug. Corrigez les erreurs compiler puis attendez un résultat valide. Pendant une modification invalide, l’ancien pipeline est volontairement conservé. Une ressource réfléchie non prise en charge est un problème distinct d’une erreur de syntaxe ; consultez les <a href=\"#/fr/preview/limits\">limites de ressources</a>.</p>\n<p>Le moteur standard exige un GPU Vulkan 1.3 avec graphics, compute, dynamic rendering et timestamps. En son absence, l’édition et la compilation restent utiles, mais aucune preview GPU ne peut être produite.</p>\n<h2 id=\"lsp\">La complétion ou le survol manque<a class=\"heading-anchor\" href=\"#/fr/troubleshooting/lsp\" aria-label=\"Lien vers La complétion ou le survol manque\">#</a></h2><p>Vérifiez le statut Project. <code>slangd connected</code> indique un serveur initialisé. S’il est absent, configurez l’exécutable local lors de la compilation ou placez-le dans le chemin de recherche de la toolchain avant configuration. GLSL utilise les suggestions builtin et les diagnostics compiler. Le serveur de langage n’est pas obligatoire pour compiler.</p>\n<h2 id=\"includes\">Un include de graphe est introuvable<a class=\"heading-anchor\" href=\"#/fr/troubleshooting/includes\" aria-label=\"Lien vers Un include de graphe est introuvable\">#</a></h2><p>Vérifiez l’orthographe de <code>Surface.gen.slang</code> et du <code>Surface.cygraph</code> correspondant, puis les chemins d’include et le dossier du fichier parent. Gardez les noms de sorties cohérents avec l’appelant écrit à la main. Un buffer ouvert non sauvegardé prévaut sur son fichier disque. Une nouvelle dépendance peut exiger une ouverture ou une recompilation explicite.</p>\n<h2 id=\"help\">L’aide ne s’ouvre pas<a class=\"heading-anchor\" href=\"#/fr/troubleshooting/help\" aria-label=\"Lien vers L’aide ne s’ouvre pas\">#</a></h2><p>Conservez <code>Documentation/Documentation.html</code> et tout <code>Documentation/DocData</code> auprès de l’exécutable. F1 demande au système d’ouvrir une URL de fichier local. La lecture ne requiert aucun serveur web. Si un navigateur refuse les fichiers locaux, ouvrez Documentation.html dans un navigateur autorisant cet emplacement ; un aperçu HTTP ne valide pas le fonctionnement hors serveur.</p>\n",
+      "text": "La preview est absente ou inchangée # Consultez Diagnostics et le statut de Preview & GPU Debug. Corrigez les erreurs compiler puis attendez un résultat valide. Pendant une modification invalide, l’ancien pipeline est volontairement conservé. Une ressource réfléchie non prise en charge est un problème distinct d’une erreur de syntaxe ; consultez les limites de ressources . Le moteur standard exige un GPU Vulkan 1.3 avec graphics, compute, dynamic rendering et timestamps. En son absence, l’édition et la compilation restent utiles, mais aucune preview GPU ne peut être produite. La complétion ou le survol manque # Vérifiez le statut Project. slangd connected indique un serveur initialisé. S’il est absent, configurez l’exécutable local lors de la compilation ou placez-le dans le chemin de recherche de la toolchain avant configuration. GLSL utilise les suggestions builtin et les diagnostics compiler. Le serveur de langage n’est pas obligatoire pour compiler. Un include de graphe est introuvable # Vérifiez l’orthographe de Surface.gen.slang et du Surface.cygraph correspondant, puis les chemins d’include et le dossier du fichier parent. Gardez les noms de sorties cohérents avec l’appelant écrit à la main. Un buffer ouvert non sauvegardé prévaut sur son fichier disque. Une nouvelle dépendance peut exiger une ouverture ou une recompilation explicite. L’aide ne s’ouvre pas # Conservez Documentation/Documentation.html et tout Documentation/DocData auprès de l’exécutable. F1 demande au système d’ouvrir une URL de fichier local. La lecture ne requiert aucun serveur web. Si un navigateur refuse les fichiers locaux, ouvrez Documentation.html dans un navigateur autorisant cet emplacement ; un aperçu HTTP ne valide pas le fonctionnement hors serveur.",
+      "headings": [
+        {
+          "id": "preview",
+          "text": "La preview est absente ou inchangée",
+          "level": 2
+        },
+        {
+          "id": "lsp",
+          "text": "La complétion ou le survol manque",
+          "level": 2
+        },
+        {
+          "id": "includes",
+          "text": "Un include de graphe est introuvable",
+          "level": 2
+        },
+        {
+          "id": "help",
+          "text": "L’aide ne s’ouvre pas",
+          "level": 2
+        }
+      ],
+      "anchors": [],
+      "searchSections": [
+        {
+          "anchor": "preview",
+          "start": 38,
+          "end": 582
+        },
+        {
+          "anchor": "lsp",
+          "start": 619,
+          "end": 967
+        },
+        {
+          "anchor": "includes",
+          "start": 1007,
+          "end": 1363
+        },
+        {
+          "anchor": "help",
+          "start": 1388,
+          "end": 1763
+        }
+      ],
+      "languages": [],
+      "code": "",
+      "assets": [],
+      "links": [
+        "#/fr/preview/limits"
+      ],
+      "kind": "guide",
+      "revision": "845d3d5bf295"
+    }
+  ]
+}

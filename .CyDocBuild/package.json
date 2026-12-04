@@ -1,0 +1,8 @@
+{
+  "name": "cyshadereditor-manual",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {"node": ">=22"},
+  "scripts": {"build":"node build.mjs build","check":"node build.mjs check"}
+}

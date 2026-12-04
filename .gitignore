@@ -1,0 +1,15 @@
+/build*/
+/.cache/
+*.user
+imgui.ini
+/workspace/
+/.tools/
+/.CyDocBuild/node_modules/
+/.CyDocBuild/internal/
+/.CyDocBuild/*.local.*
+/.CyDocBuild/*.tgz
+/docs/Validation.md
+*.log
+.env
+.env.*
+!.env.example

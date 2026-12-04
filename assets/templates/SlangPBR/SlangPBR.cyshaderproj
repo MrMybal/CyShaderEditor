@@ -1,0 +1,35 @@
+{
+  "defaultLanguage": "Slang",
+  "defines": [],
+  "graphs": [],
+  "includePaths": [
+    "."
+  ],
+  "name": "SlangPBR",
+  "parameters": {
+    "uExposure": 1.0,
+    "uRoughness": 0.35,
+    "uTint": [
+      0.85,
+      0.25,
+      0.15,
+      1.0
+    ]
+  },
+  "passes": [
+    {
+      "compute": "",
+      "entryCompute": "main",
+      "entryFragment": "main",
+      "entryVertex": "main",
+      "fragment": "main.frag.slang",
+      "kind": "Graphics",
+      "name": "MainPass",
+      "renderTarget": "Swapchain",
+      "vertex": ""
+    }
+  ],
+  "previewMode": "Mesh3D",
+  "textures": {},
+  "version": 1
+}
