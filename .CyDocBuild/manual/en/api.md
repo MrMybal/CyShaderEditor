@@ -5,7 +5,7 @@ description: Reuse the headless services, Vulkan renderer or CyUI workspace in a
 section: Reference
 parent: overview
 order: 7
-revision: 1
+revision: 2
 ---
 
 ## Reusable layers {#layers}
@@ -17,6 +17,10 @@ revision: 1
 | CyShaderEditor::WorkspaceUI | Dockable CyUI panels and document/project coordination |
 
 The desktop executable supplies SDL and its ImGui window/renderer backends. A host drawing WorkspaceUI provides an active ImGui frame and a texture upload callback. Core does not require a GPU or a window.
+
+## Compiler dependencies {#compiler-dependencies}
+
+The host needs CyShaderConverter 1.2.0 or later and CyNodalGraphShader 1.0.0 or later with the editor's required modules. After updating dependency sources, rebuild and reinstall their SDKs, then rebuild the editor and its C++ hosts. CyShaderConverter 1.2.0 extends `ConverterConfig`; use matching headers, libraries and runtime DLLs from one build with a compatible CRT/STL ABI.
 
 ## Public entry points {#entry-points}
 

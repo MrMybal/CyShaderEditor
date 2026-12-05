@@ -4,7 +4,9 @@ The illustrated manual is available in [English](../Documentation/Documentation.
 
 ## Build dependencies
 
-Use the CMake variables in [README.md](../README.md). CMake consumes local dependencies and never downloads them. Supply installed CyShaderConverter / CyNodalGraphShader prefixes, local CyUI sources, SDL3, Vulkan headers, volk, nlohmann/json and cgltf. A compatible C++20 CRT/STL ABI is required. `EDITOR_SLANGD` and `EDITOR_VALIDATION_DIR` select optional tools.
+Use the CMake variables in [README.md](../README.md). CMake consumes local dependencies and never downloads them. Supply installed CyShaderConverter 1.2.0 or later / CyNodalGraphShader 1.0.0 or later prefixes, local CyUI sources, SDL3, Vulkan headers, volk, nlohmann/json and cgltf. A compatible C++20 CRT/STL ABI is required. `EDITOR_SLANGD` and `EDITOR_VALIDATION_DIR` select optional tools.
+
+Rebuild and reinstall dependency SDKs after source updates, then rebuild all editor libraries and hosts. CyShaderConverter 1.2.0 extends `ConverterConfig`; old C++ objects must not be used with the new runtime. Keep installed headers, import/static libraries and runtime DLLs from the same build. CMake reports the selected package versions and rejects Converter packages older than 1.2.0.
 
 ## Embedding
 

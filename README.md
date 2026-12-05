@@ -53,7 +53,9 @@ Windows x64 is the validated desktop target. The stock preview needs a Vulkan 1.
 
 ## Source, build and required libraries
 
-Use CMake 3.24+, Ninja and a C++20 compiler. Windows supports Clang/lld and MSVC. Supply installed CyShaderConverter / CyNodalGraphShader packages, local CyUI sources, SDL3, Vulkan headers, volk, nlohmann/json and cgltf. `slangd` and validation layers are optional tools.
+Use CMake 3.24+, Ninja and a C++20 compiler. Windows supports Clang/lld and MSVC. Supply installed CyShaderConverter 1.2.0 or later / CyNodalGraphShader 1.0.0 or later packages, local CyUI sources, SDL3, Vulkan headers, volk, nlohmann/json and cgltf. `slangd` and validation layers are optional tools.
+
+After updating dependency sources, rebuild and reinstall their SDKs before rebuilding the editor. CyShaderConverter 1.2.0 extends its C++ configuration layout: rebuild all C++ consumers and deploy the matching runtime DLLs together. Updating a checkout alone does not update its installed package.
 
 ```sh
 git clone https://github.com/MrMybal/CyShaderEditor.git

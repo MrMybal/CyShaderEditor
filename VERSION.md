@@ -11,6 +11,10 @@
 - Reflected controls, CPU preshaders, floating-point pixels, timing plots and captures.
 - English/French offline manual with Help/F1 entry points.
 
+## Dependency compatibility
+
+Requires CyShaderConverter 1.2.0 or later and CyNodalGraphShader 1.0.0 or later. Rebuild and reinstall dependency SDKs after source updates, then rebuild all C++ consumers and deploy matching runtime DLLs. CMake checks package versions during configuration.
+
 ## Current limits
 
 Presentation uses readback and CPU snapshot allocations. Auto-binding is bounded to stock buffer/2D image contracts, including rgba32f storage images, rather than every Vulkan resource kind. The mesh vertex adapter expects common float inputs. Multiple autonomous renderer devices in one process require dispatch-table changes. Automatic library discovery does not resolve generic or arbitrary overloaded/struct APIs. The glTF importer is not a full animated/transformed asset pipeline. No EXR decoder or precomputed IBL is included. Linux/macOS need separate validation.
